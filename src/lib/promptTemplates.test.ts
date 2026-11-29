@@ -9,6 +9,9 @@ import {
   getPromptTemplateSubcategories,
   searchPromptTemplates,
 } from './promptTemplates'
+import { WEB_GALLERY_PROMPT_TEMPLATES } from './webGalleryPromptTemplates'
+import { TRANSLATED_GALLERY_PROMPT_TEMPLATES } from './translatedGalleryPromptTemplates'
+import { REPOSITORY_PROMPT_TEMPLATES } from './repositoryPromptTemplates'
 
 function chineseCharacterRatio(text: string) {
   const lettersAndNumbers = Array.from(text).filter((char) => /[\p{L}\p{N}]/u.test(char))
@@ -87,9 +90,101 @@ describe('promptTemplates', () => {
     expect(bot?.prompt).toContain('#FFFFFF')
     expect(brain?.prompt).toContain('过度思考者的大脑')
     expect(brain?.prompt).toContain('气动管道、楼梯和传送带')
-    expect(synced).toHaveLength(83)
+    expect(synced).toHaveLength(96)
     expect(synced.every((template) => !template.prompt.startsWith('围绕「'))).toBe(true)
     expect(synced.every((template) => !template.prompt.includes('{argument name='))).toBe(true)
+  })
+
+  it('finds curated Asian portraits with their original sources', () => {
+    const portraits = searchPromptTemplates('亚洲人像', getPromptTemplatesByCategory('人物写真'))
+    const selectedPortraits = [
+      ['youmind-37581', '中国'],
+      ['youmind-37510', '中国'],
+      ['youmind-37511', '中国'],
+      ['evolink-portrait-case241', '中国'],
+      ['youmind-37448', '韩国'],
+      ['youmind-37533', '韩国'],
+      ['youmind-37685', '日本'],
+      ['youmind-37663', '东亚'],
+    ]
+    for (const [id, subject] of selectedPortraits) {
+      const template = portraits.find((item) => item.id === id)
+      expect(template?.prompt).toContain(subject)
+      expect(template?.sourceUrl).toMatch(/^https:\/\//)
+    }
+  })
+
+  it('classifies curated examples by their intended use', () => {
+    const examples = [
+      ['evolink-poster-case302', '摄影与写实'],
+      ['evolink-poster-case294', '文档与教程'],
+      ['evolink-ui-case148', '品牌与空间'],
+      ['evolink-poster-case255', '图表与信息图'],
+      ['youmind-37523', '海报与排版'],
+    ]
+    for (const [id, category] of examples) {
+      expect(BUILT_IN_PROMPT_TEMPLATES.find((template) => template.id === id)?.category).toBe(category)
+    }
+  })
+
+  it('adds distinct entries from both Nano Banana catalogs', () => {
+    const pico = BUILT_IN_PROMPT_TEMPLATES.filter((template) => template.id.startsWith('picotrex-'))
+    const nano = BUILT_IN_PROMPT_TEMPLATES.filter((template) => template.id.startsWith('youmind-nano-'))
+    expect(pico).toHaveLength(46)
+    expect(nano).toHaveLength(43)
+
+    const sources = BUILT_IN_PROMPT_TEMPLATES.map((template) =>
+      template.sourceUrl?.match(/\/status\/(\d+)/)?.[1] ?? template.sourceUrl,
+    )
+    for (const template of [...pico, ...nano]) {
+      const source = template.sourceUrl?.match(/\/status\/(\d+)/)?.[1] ?? template.sourceUrl
+      expect(sources.filter((item) => item === source)).toHaveLength(1)
+    }
+    expect(searchPromptTemplates('参考图编辑').some((template) => template.id === 'picotrex-pro-40')).toBe(true)
+    expect(nano.find((template) => template.id === 'youmind-nano-34455')?.subcategory).toBe('菜谱食谱')
+  })
+
+  it('keeps the web gallery selections searchable and avoids duplicate original posts', () => {
+    const sources = BUILT_IN_PROMPT_TEMPLATES.map((template) =>
+      template.sourceUrl?.match(/\/status\/(\d+)/)?.[1],
+    )
+
+    for (const selection of WEB_GALLERY_PROMPT_TEMPLATES) {
+      const result = searchPromptTemplates(selection.title).find((template) => template.id === selection.id)
+      const postId = selection.sourceUrl?.match(/\/status\/(\d+)/)?.[1]
+      expect(result?.sourceUrl).toBe(selection.sourceUrl)
+      expect(result?.imageUrl).toBe(selection.imageUrl)
+      if (postId) expect(sources.filter((source) => source === postId)).toHaveLength(1)
+    }
+
+    const portraits = searchPromptTemplates('亚洲人像', getPromptTemplatesByCategory('人物写真'))
+    expect(portraits.find((template) => template.id === 'opennana-30134')?.prompt).toContain('成年韩国女性')
+    expect(portraits.find((template) => template.id === 'open-prompts-sanya-film-couple')?.prompt).toContain('成年中国情侣')
+  })
+
+  it('includes translated gallery prompts with their original posts and previews', () => {
+    const catalog = new Map(BUILT_IN_PROMPT_TEMPLATES.map((template) => [template.id, template]))
+    const postCounts = new Map<string, number>()
+    for (const template of BUILT_IN_PROMPT_TEMPLATES) {
+      const postId = template.sourceUrl?.match(/\/status\/(\d+)/)?.[1]
+      if (postId) postCounts.set(postId, (postCounts.get(postId) ?? 0) + 1)
+    }
+
+    for (const template of [...TRANSLATED_GALLERY_PROMPT_TEMPLATES, ...REPOSITORY_PROMPT_TEMPLATES]) {
+      const result = catalog.get(template.id)
+      const postId = template.sourceUrl?.match(/\/status\/(\d+)/)?.[1]
+      expect(result).toMatchObject({ title: template.title, sourceUrl: template.sourceUrl })
+      expect(result?.imageUrl).toMatch(/^https:\/\//)
+      if (postId) expect(postCounts.get(postId)).toBe(1)
+    }
+
+    for (const template of REPOSITORY_PROMPT_TEMPLATES) {
+      expect(catalog.get(template.id)?.category).toBe(template.category)
+    }
+
+    const portraits = searchPromptTemplates('亚洲人像', getPromptTemplatesByCategory('人物写真'))
+    expect(portraits.find((template) => template.id === 'evolink-gallery-portrait246')?.prompt).toContain('成年韩国女性')
+    expect(searchPromptTemplates('同人多发型横向对照图')[0]?.prompt).toContain('只改变头发')
   })
 
   it('keeps image2hub prompt text translated without imported metadata chatter', () => {
@@ -215,26 +310,23 @@ describe('promptTemplates', () => {
     expect(allSubcategories).toContain('卡通风格')
   })
 
-  it('merges sparse original subcategories into broader practical groups', () => {
-    const originalTemplates = BUILT_IN_PROMPT_TEMPLATES.filter((template) =>
-      !template.source.includes('houshifang/image'),
-    )
-    const originalSubcategories = new Set(originalTemplates.map((template) => template.subcategory))
-
-    expect(getPromptTemplateSubcategories('品牌与空间')).toEqual(['品牌与空间'])
-    expect(originalSubcategories).not.toContain('报告模板')
-    expect(originalSubcategories).not.toContain('地图时间线')
-    expect(originalSubcategories).not.toContain('电商详情')
-    expect(originalSubcategories).not.toContain('联名 Campaign')
-    expect(originalSubcategories).not.toContain('品牌 VI')
-    expect(originalSubcategories).not.toContain('网页仪表盘')
-    expect(originalSubcategories).not.toContain('街拍摄影')
-    expect(originalSubcategories).not.toContain('屏幕样机')
-    expect(originalSubcategories).not.toContain('情侣写真')
-    expect(originalSubcategories).not.toContain('UI 系统')
-    expect(originalSubcategories).not.toContain('插画艺术')
-    expect(originalSubcategories).not.toContain('研究论文图')
-    expect(originalSubcategories).not.toContain('教程步骤')
+  it('uses the intended deliverable over incidental terms when classifying templates', () => {
+    const byId = new Map(BUILT_IN_PROMPT_TEMPLATES.map((template) => [template.id, template]))
+    const cases = [
+      ['wuyoscar-ui-operations-dashboard', 'UI 与界面', '网页仪表盘'],
+      ['github-zerolu-custom-style-ui-system-jpeg', 'UI 与界面', 'UI 系统'],
+      ['style-architecture-space', '品牌与空间', '建筑空间'],
+      ['wuyoscar-space-minimal-living-room', '品牌与空间', '室内场景'],
+      ['wuyoscar-brand-moss-radio', '品牌与空间', '品牌 VI'],
+      ['gallery-opennana-fitness-protein-powder-detail', '商品与电商', '电商详情'],
+      ['gallery-github-raw-2046267707881029934', '图表与信息图', '流程图'],
+      ['style-poster-layout-system', '海报与排版', '字体排版'],
+      ['style-street-accident-moment', '摄影与写实', '街拍摄影'],
+      ['wuyoscar-research-transformer-architecture', '图表与信息图', '研究论文图'],
+    ]
+    for (const [id, category, subcategory] of cases) {
+      expect(byId.get(id)).toMatchObject({ category, subcategory })
+    }
   })
 
   it('reclassifies portrait templates from prompt content instead of source gender tags', () => {
@@ -251,7 +343,7 @@ describe('promptTemplates', () => {
 
     expect(lavenderPortrait?.category).toBe('人物写真')
     expect(lavenderPortrait?.subcategory).toBe('人像写真')
-    expect(couplePortrait?.subcategory).toBe('生活写真')
+    expect(couplePortrait?.subcategory).toBe('情侣写真')
     expect(fashionPortrait?.subcategory).toBe('时尚写真')
     expect(lifestylePortrait?.subcategory).toBe('生活写真')
   })
@@ -319,7 +411,7 @@ describe('promptTemplates', () => {
       expect(template.prompt.trim().length).toBeGreaterThan(
         template.source.includes('houshifang/image') ? 30 : 120,
       )
-      expect(template.tips.length).toBeGreaterThan(0)
+      for (const tip of template.tips) expect(tip.trim()).not.toBe('')
     }
   })
 
@@ -377,13 +469,15 @@ describe('promptTemplates', () => {
     for (const template of BUILT_IN_PROMPT_TEMPLATES) {
       expect(template.imageUrl).toMatch(/^https:\/\//)
       expect(template.imageUrl).not.toContain('raw.githubusercontent.com')
-      expect(template.imageUrl).not.toContain('github.com/')
+      if (template.imageUrl?.startsWith('https://github.com/')) {
+        expect(template.imageUrl).toMatch(/^https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f-]+$/)
+      }
       expect(template.imageUrl).not.toContain('cdn.jsdelivr.net')
       if (template.imageUrl?.includes('EvoLinkAI') || template.imageUrl?.includes('freestylefly')) {
         expect(template.imageUrl).toContain('cdn.jsdmirror.com')
       }
       if (template.imageUrl?.includes('freestylefly/awesome-gpt-image-2')) {
-        expect(template.imageUrl).toContain('@main/data/images/')
+        expect(template.imageUrl).toMatch(/@(?:main|[0-9a-f]{40})\/data\/images\//)
       }
     }
   })
@@ -476,5 +570,14 @@ describe('promptTemplates', () => {
     expect(searchPromptTemplates('手绘').length).toBeGreaterThan(0)
     expect(searchPromptTemplates('卡通').length).toBeGreaterThan(0)
     expect(searchPromptTemplates('电商营销').length).toBeGreaterThan(0)
+  })
+
+  it('matches separate keywords, normalizes full-width input, and prioritizes titles', () => {
+    const portraits = getPromptTemplatesByCategory('人物写真')
+    const results = searchPromptTemplates('韩国　胶片', portraits)
+    expect(results.length).toBeGreaterThan(0)
+    expect(searchPromptTemplates('胶片 韩国', portraits)).toEqual(results)
+    expect(searchPromptTemplates('ＲＡＷ')).toEqual(searchPromptTemplates('raw'))
+    expect(searchPromptTemplates('ＳＡＡＳ 仪表盘')[0]?.id).toBe('wuyoscar-ui-operations-dashboard')
   })
 })

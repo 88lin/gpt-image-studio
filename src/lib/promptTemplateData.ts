@@ -2,6 +2,10 @@ import type { PromptTemplateInput } from './promptTemplates'
 import { HOUSHIFANG_PROMPT_TEMPLATES } from './houshifangPromptTemplates'
 import { KKKM_PROMPT_TEMPLATES } from './kkkmPromptTemplates'
 import { COMMUNITY_PROMPT_TEMPLATES } from './communityPromptTemplates'
+import { NANO_BANANA_PROMPT_TEMPLATES } from './nanoBananaPromptTemplates'
+import { WEB_GALLERY_PROMPT_TEMPLATES } from './webGalleryPromptTemplates'
+import { TRANSLATED_GALLERY_PROMPT_TEMPLATES } from './translatedGalleryPromptTemplates'
+import { REPOSITORY_PROMPT_TEMPLATES } from './repositoryPromptTemplates'
 
 const BASE_PROMPT_TEMPLATES: PromptTemplateInput[] = [
   {
@@ -1161,22 +1165,22 @@ const BASE_PROMPT_TEMPLATES: PromptTemplateInput[] = [
   },
   {
     "id": "gallery-github-raw-2046267707881029934",
-    "title": "帮我制作辣椒炒肉这道菜的详细制作流程图，真实风格，适用于小红书图文比例",
-    "category": "UI 与界面",
-    "description": "来自ZeroLu/awesome-gpt-image 社区案例的实用案例，可直接替换主题、文案、产品或场景后复用。",
+    "title": "辣椒炒肉制作流程图",
+    "category": "图表与信息图",
+    "description": "用真实食材和分步照片呈现辣椒炒肉的做法，适合竖版图文分享。",
     "tags": [
-      "界面",
-      "截图",
-      "可复用"
+      "菜谱",
+      "流程图",
+      "小红书"
     ],
     "source": "ZeroLu/awesome-gpt-image 社区案例",
     "sourceUrl": "https://x.com/Kurt_Rousey466/status/2046267707881029934",
-    "recommendedSize": "9:16 / 16:9",
+    "recommendedSize": "3:4",
     "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-prompts@main/images/poster_case55/output.jpg",
-    "imageAlt": "帮我制作辣椒炒肉这道菜的详细制作流程图，真实风格，适用于小红书图文比例示例图",
-    "prompt": "以「帮我制作辣椒炒肉这道菜的详细制作流程图，真实风格，适用于小红书图文比例」为目标生成图像。\n\n核心提示词：帮我制作辣椒炒肉这道菜的详细制作流程图，真实风格，适用于小红书图文比例\n\n输出比例：9:16 / 16:9。\n\n扩展要求：请补充完整状态栏、导航、核心内容区、操作区和真实应用细节，像真实产品截图而不是概念稿。\n画面要有明确主体、可复用构图和一致的视觉语言；如果出现文字，标题和关键标签必须清晰可读。不要生成乱码、水印、无意义占位字、低清截图或与主题无关的元素。",
+    "imageAlt": "辣椒炒肉制作流程图示例",
+    "prompt": "制作一张适合小红书图文分享的 3:4 竖版「辣椒炒肉」制作流程图。顶部摆放成品近景和中文标题，下面用真实食材照片、步骤编号和短句展示备料、切肉与辣椒、煸炒辣椒、下肉合炒和装盘。每格突出一个动作，镜头角度和自然厨房光统一。食材、锅具和火候表现真实，步骤文字清晰可读。",
     "tips": [
-      "先替换主题、主体、品牌、城市、标题等变量，再保持原有结构生成。",
+      "可替换菜名和食材；有固定配方时，先写好每一步的实际用量和顺序。",
       "如果画面文字较多，建议把标题、标签和正文分段写清楚。"
     ]
   },
@@ -1749,9 +1753,9 @@ const BASE_PROMPT_TEMPLATES: PromptTemplateInput[] = [
   },
   {
     "id": "gallery-opennana-futuristic-ai-smart-glasses-detail",
-    "title": "未来科技感AI智能眼镜详情页",
-    "category": "UI 与界面",
-    "description": "来自GPT-Image-2 案例观摩馆 OpenNana的实用案例，可直接替换主题、文案、产品或场景后复用。",
+    "title": "未来科技感 AI 智能眼镜详情页",
+    "category": "商品与电商",
+    "description": "以眼镜主图、镜框特写和卖点模块制作科技产品详情页。",
     "tags": [
       "科技感",
       "电商图",
@@ -1759,10 +1763,10 @@ const BASE_PROMPT_TEMPLATES: PromptTemplateInput[] = [
     ],
     "source": "GPT-Image-2 案例观摩馆 / OpenNana",
     "sourceUrl": "https://x.com/MrLarus/status/2046544209117634735",
-    "recommendedSize": "9:16 / 16:9",
+    "recommendedSize": "9:16",
     "imageUrl": "https://img.opennana.com/prompts/assets/202604/1776787222335-d3r7ciyk-1776787251238-1.jpeg",
-    "imageAlt": "未来科技感AI智能眼镜详情页示例图",
-    "prompt": "以「未来科技感AI智能眼镜详情页」为目标生成图像。\n\n核心提示词：\nAI智能眼镜电商详情图\n\n输出比例：9:16 / 16:9。\n\n扩展要求：请补充完整状态栏、导航、核心内容区、操作区和真实应用细节，像真实产品截图而不是概念稿。\n画面要有明确主体、可复用构图和一致的视觉语言；如果出现文字，标题和关键标签必须清晰可读。不要生成乱码、水印、无意义占位字、低清截图或与主题无关的元素。",
+    "imageAlt": "未来科技感 AI 智能眼镜详情页示例图",
+    "prompt": "设计一张 9:16 的 AI 智能眼镜电商详情图。首屏以 45 度镜框主图为焦点，用冷蓝边缘光突出镜腿与镜片的结构。下方依次排放镜腿细节、佩戴场景和功能卖点，保持同一款眼镜的轮廓与配色。产品名和功能文案采用清晰的中文短句，具体型号及参数以提供的资料为准。",
     "tips": [
       "先替换主题、主体、品牌、城市、标题等变量，再保持原有结构生成。",
       "如果画面文字较多，建议把标题、标签和正文分段写清楚。"
@@ -1792,8 +1796,8 @@ const BASE_PROMPT_TEMPLATES: PromptTemplateInput[] = [
   {
     "id": "gallery-opennana-fitness-protein-powder-detail",
     "title": "健身蛋白粉电商详情页",
-    "category": "UI 与界面",
-    "description": "来自GPT-Image-2 案例观摩馆 OpenNana的实用案例，可直接替换主题、文案、产品或场景后复用。",
+    "category": "商品与电商",
+    "description": "以产品罐体、粉末质地和冲调场景制作健身食品详情页。",
     "tags": [
       "健身",
       "蛋白粉",
@@ -1801,10 +1805,10 @@ const BASE_PROMPT_TEMPLATES: PromptTemplateInput[] = [
     ],
     "source": "GPT-Image-2 案例观摩馆 / OpenNana",
     "sourceUrl": "https://x.com/MrLarus/status/2046544209117634735",
-    "recommendedSize": "9:16 / 16:9",
+    "recommendedSize": "9:16",
     "imageUrl": "https://img.opennana.com/prompts/assets/202604/1776787036433-joama245-1776787064875-1.jpeg",
     "imageAlt": "健身蛋白粉电商详情页示例图",
-    "prompt": "以「健身蛋白粉电商详情页」为目标生成图像。\n\n核心提示词：\n健身蛋白粉电商详情图\n\n输出比例：9:16 / 16:9。\n\n扩展要求：请补充完整状态栏、导航、核心内容区、操作区和真实应用细节，像真实产品截图而不是概念稿。\n画面要有明确主体、可复用构图和一致的视觉语言；如果出现文字，标题和关键标签必须清晰可读。不要生成乱码、水印、无意义占位字、低清截图或与主题无关的元素。",
+    "prompt": "设计一张 9:16 的健身蛋白粉电商详情图。首屏用罐体正面与一勺粉末建立视觉焦点，保持标签可读。下方按三栏或分段展示口味、冲调步骤和营养成分，配合摇摇杯、粉末质地特写和训练后的使用场景。沿用包装配色，数据与卖点采用提供的产品资料，中文标题和关键数字保持清晰。",
     "tips": [
       "先替换主题、主体、品牌、城市、标题等变量，再保持原有结构生成。",
       "如果画面文字较多，建议把标题、标签和正文分段写清楚。"
@@ -9476,4 +9480,8 @@ export const EXPANDED_PROMPT_TEMPLATES: PromptTemplateInput[] = [
   ...EXTRA_CURATED_PROMPT_TEMPLATES,
   ...KKKM_PROMPT_TEMPLATES,
   ...COMMUNITY_PROMPT_TEMPLATES,
+  ...NANO_BANANA_PROMPT_TEMPLATES,
+  ...WEB_GALLERY_PROMPT_TEMPLATES,
+  ...TRANSLATED_GALLERY_PROMPT_TEMPLATES,
+  ...REPOSITORY_PROMPT_TEMPLATES,
 ]

@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { checkForUpdates, setUpdateModalOpen, useReleaseUpdates } from '../../hooks/useReleaseUpdates'
 import { compareVersions, LICENSE_URL, MANUAL_CHECK_MIN_INTERVAL_MS } from '../../lib/releaseUpdates'
 import { useStore } from '../../store'
-import { ChevronRightIcon, ExternalLinkIcon, GithubIcon, HistoryIcon, RefreshIcon } from '../icons'
+import xiaohongshuLogo from '../../assets/xiaohongshu.svg'
+import { ChevronRightIcon, CodeIcon, ExternalLinkIcon, GithubIcon, HistoryIcon, RefreshIcon } from '../icons'
 
 interface AboutRowProps {
   icon: ReactNode
@@ -60,6 +61,34 @@ function AboutCard({ icon, title, children }: { icon: ReactNode; title: string; 
 const CHEVRON = <ChevronRightIcon className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
 const EXTERNAL = <ExternalLinkIcon className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
 
+const DEVELOPER_LINKS = [
+  {
+    label: '技术服务',
+    href: 'https://dev.88lin.eu.org/#services',
+    colors: 'border-blue-200 bg-blue-50 text-blue-950 hover:border-blue-300 hover:bg-blue-100 dark:border-blue-300/25 dark:bg-blue-400/10 dark:text-blue-100 dark:hover:border-blue-300/50 dark:hover:bg-blue-400/20',
+    iconColor: 'bg-blue-600 text-white dark:bg-blue-500',
+    icon: <CodeIcon className="size-4" aria-hidden="true" />,
+  },
+  {
+    label: '小红书',
+    href: 'https://www.xiaohongshu.com/user/profile/6a9a3ba20000000013032c00',
+    colors: 'border-rose-200 bg-rose-50 text-rose-950 hover:border-rose-300 hover:bg-rose-100 dark:border-rose-300/25 dark:bg-rose-400/10 dark:text-rose-100 dark:hover:border-rose-300/50 dark:hover:bg-rose-400/20',
+    iconColor: 'bg-[#d21c39]',
+    icon: <img src={xiaohongshuLogo} alt="" className="size-5" />,
+  },
+  {
+    label: '抖音',
+    href: 'https://www.douyin.com/user/MS4wLjABAAAAIC5glfOILZlHQDMcIKF0c3o2-BKTivu0BEOdaiLJP0pDQSssB9mlXCxY-M42BD9L',
+    colors: 'border-violet-200 bg-violet-50 text-violet-950 hover:border-violet-300 hover:bg-violet-100 dark:border-violet-300/25 dark:bg-violet-400/10 dark:text-violet-100 dark:hover:border-violet-300/50 dark:hover:bg-violet-400/20',
+    iconColor: 'bg-zinc-900 text-white dark:bg-zinc-950',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="currentColor" className="size-4 [filter:drop-shadow(-0.65px_0_#25f4ee)_drop-shadow(0.65px_0_#fe2c55)]" aria-hidden="true">
+        <path d="M16 2h-4v13a3 3 0 1 1-3-3V8a7 7 0 1 0 7 7V8a9 9 0 0 0 5 1.5v-4A5 5 0 0 1 16 2Z" />
+      </svg>
+    ),
+  },
+]
+
 export default function AboutSettingsTab({ onOpenFontLicenses }: { onOpenFontLicenses: () => void }) {
   const showToast = useStore((s) => s.showToast)
   const latest = useReleaseUpdates((s) => s.releases[0])
@@ -91,8 +120,8 @@ export default function AboutSettingsTab({ onOpenFontLicenses }: { onOpenFontLic
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-4 rounded-2xl border border-transparent bg-black/[0.04] p-4 dark:bg-white/[0.06]">
-        <div className="min-w-0 flex-1">
+      <div className="rounded-2xl border border-gray-200/70 bg-gray-100 p-4 dark:border-white/[0.08] dark:bg-zinc-800">
+        <div className="flex items-center justify-between gap-3">
           <h4 className="text-base font-bold text-gray-800 dark:text-gray-100">
             <a
               href="https://github.com/88lin/gpt-image-studio"
@@ -103,32 +132,34 @@ export default function AboutSettingsTab({ onOpenFontLicenses }: { onOpenFontLic
               GPT Image Studio
             </a>
           </h4>
-          <p className="mt-0.5 text-[13px] text-gray-500 dark:text-gray-400">
-            基于{' '}
+          <a
+            href="https://github.com/88lin/gpt-image-studio"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="GitHub 仓库"
+            className="grid size-8 shrink-0 place-items-center rounded-lg text-gray-600 transition-colors hover:bg-black/[0.06] hover:text-gray-900 focus-visible:outline-2 focus-visible:outline-blue-600 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-gray-100 dark:focus-visible:outline-blue-300"
+          >
+            <GithubIcon className="size-5" aria-hidden="true" />
+          </a>
+        </div>
+        <p data-selectable-text className="text-xs leading-relaxed text-gray-600 dark:text-gray-400">
+          支持 GPT Image 2、Gemini（Nano Banana）、Grok 和 Seedream 5.5 的 AI 生图、图片编辑与提示词工作台，提供参考图编辑、遮罩编辑和 Agent 多轮创作。
+        </p>
+        <nav aria-label="开发者链接" className="mt-4 grid grid-cols-3 gap-2">
+          {DEVELOPER_LINKS.map((link) => (
             <a
-              href="https://github.com/CookSleep/gpt_image_playground"
+              key={link.href}
+              href={link.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded outline-none underline-offset-2 transition-colors hover:text-gray-700 hover:underline focus-visible:text-gray-700 focus-visible:underline focus-visible:ring-2 focus-visible:ring-blue-500/40 dark:hover:text-gray-200 dark:focus-visible:text-gray-200"
+              className={`group flex min-h-12 min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl border px-1 py-2.5 text-center text-xs font-semibold leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 active:opacity-[0.85] motion-reduce:transition-none dark:focus-visible:outline-blue-300 md:flex-row md:gap-2 md:px-2.5 md:py-2 ${link.colors}`}
             >
-              GPT Image Playground · @CookSleep
-            </a>{' '}
-            二次开发（MIT）
-          </p>
-          <p data-selectable-text className="mt-3 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-            支持 GPT Image 2、Gemini（Nano Banana）、Grok 和 Seedream 5.5 的 AI 生图、图片编辑与提示词工作台，提供参考图编辑、遮罩编辑和 Agent 多轮创作。
-          </p>
-        </div>
-        <a
-          href="https://github.com/88lin/gpt-image-studio"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="GitHub 仓库"
-          title="GitHub 仓库"
-          className="shrink-0 rounded-lg p-1 text-gray-400 outline-none transition-colors hover:text-gray-700 focus-visible:text-gray-700 focus-visible:ring-2 focus-visible:ring-blue-500/40 dark:text-gray-500 dark:hover:text-gray-200 dark:focus-visible:text-gray-200"
-        >
-          <GithubIcon className="h-6 w-6" />
-        </a>
+              <span className={`grid size-6 shrink-0 place-items-center rounded-[7px] ${link.iconColor}`}>{link.icon}</span>
+              <span>{link.label}</span>
+              <ExternalLinkIcon className="hidden size-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100 motion-reduce:transition-none md:block" aria-hidden="true" />
+            </a>
+          ))}
+        </nav>
       </div>
 
       <AboutCard icon={<RefreshIcon className="h-4 w-4" />} title="版本与更新">

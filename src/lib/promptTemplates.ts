@@ -1,11 +1,20 @@
 import { EXPANDED_PROMPT_TEMPLATES } from './promptTemplateData'
+import { REPOSITORY_PROMPT_TEMPLATES } from './repositoryPromptTemplates'
 
-export const PROMPT_TEMPLATE_CATEGORIES = [
+const REPOSITORY_TEMPLATE_CATEGORIES = new Map(
+  REPOSITORY_PROMPT_TEMPLATES.map((template) => [template.id, template.category]),
+)
+
+export const IMAGE2HUB_PROMPT_TEMPLATE_CATEGORIES = [
   '运营',
   'APP',
   '海报',
   '插画',
   '卡通IP',
+] as const
+
+export const PROMPT_TEMPLATE_CATEGORIES = [
+  ...IMAGE2HUB_PROMPT_TEMPLATE_CATEGORIES,
   'UI 与界面',
   '图表与信息图',
   '海报与排版',
@@ -49,6 +58,7 @@ export const PROMPT_TEMPLATE_SUBCATEGORIES = [
   '软雕塑角色',
   '毛绒角色',
   '移动 App',
+  '产品界面',
   '网页仪表盘',
   '社媒截图',
   'UI 系统',
@@ -118,13 +128,7 @@ export type PromptTemplateInput = Omit<PromptTemplate, 'category' | 'subcategory
   subcategory?: PromptTemplateSubcategory | LegacyPromptTemplateSubcategory
 }
 
-const SOURCE_DEFINED_TEMPLATE_CATEGORIES = new Set<PromptTemplateCategory>([
-  '运营',
-  'APP',
-  '海报',
-  '插画',
-  '卡通IP',
-])
+const SOURCE_DEFINED_TEMPLATE_CATEGORIES = new Set<PromptTemplateCategory>(IMAGE2HUB_PROMPT_TEMPLATE_CATEGORIES)
 
 function isPromptTemplateSubcategory(value: PromptTemplateInput['subcategory']): value is PromptTemplateSubcategory {
   return Boolean(value && (PROMPT_TEMPLATE_SUBCATEGORIES as readonly string[]).includes(value))
@@ -320,6 +324,7 @@ const TEMPLATE_DESCRIPTION_MEDIUMS: Record<PromptTemplateSubcategory, string> = 
   '软雕塑角色': '软雕塑角色展示',
   '毛绒角色': '毛绒角色展示',
   '移动 App': '界面设计',
+  '产品界面': '界面设计',
   '网页仪表盘': '仪表盘界面',
   '社媒截图': '社媒界面',
   'UI 系统': '设计系统',
@@ -395,6 +400,7 @@ const TEMPLATE_DESCRIPTION_USE_CASES: Record<PromptTemplateSubcategory, string> 
   '软雕塑角色': '潮玩造型、时装人偶和角色提案',
   '毛绒角色': '毛绒潮玩、品牌角色和生活场景',
   '移动 App': '产品展示、提案汇报和交互参考',
+  '产品界面': '产品展示、提案汇报和交互参考',
   '网页仪表盘': '后台展示、数据汇报和产品提案',
   '社媒截图': '社媒包装、内容展示和传播预览',
   'UI 系统': '视觉统一、设计交付和组件整理',
@@ -751,9 +757,20 @@ const FLOWCHART_PATTERN = /(流程图|流程|工作流|步骤图|创作流程|�
 const JOURNAL_PATTERN = /(手账|手帐|剪贴簿|手写笔记|学习笔记|bullet journal|scrapbook|planner|journal)/i
 const HAND_DRAWN_PATTERN = /(手绘|工笔|水彩|素描|草图|涂鸦|彩铅|线稿|拼贴|hand-drawn|watercolor|sketch|doodle|ink|collage)/i
 const CARTOON_PATTERN = /(卡通|q版|贴纸|表情包|漫像|可爱|cartoon|sticker|emoji|cute)/i
+const COMMERCE_DETAIL_PATTERN = /(详情页|详情图|电商详情|商品页|\bproduct (?:detail|listing)\b)/i
 
 function normalizeTemplateCategory(template: PromptTemplateInput): PromptTemplateCategory {
   if (isSourceDefinedTemplate(template)) return template.category as PromptTemplateCategory
+
+  const title = template.title
+  if (template.id.startsWith('style-') && template.category !== '摄影与文档') return template.category
+  if (COMMERCE_DETAIL_PATTERN.test(title)) return '商品与电商'
+  if (/(流程图|\bflowchart\b|信息图(?:海报)?$)/i.test(title)) return '图表与信息图'
+  if (template.category === '文档与教程' && /(菜谱|食谱)/.test(title)) return '文档与教程'
+  if (/(海报|\bposter\b)(?:[\s\d:：.,，。/]|$)/i.test(title) &&
+      (template.category === '海报与排版' || template.category === 'UI 与界面' || template.category === '文档与教程')) {
+    return '海报与排版'
+  }
 
   const haystack = getTemplateClassificationHaystack(template)
   const hasPortraitIntent = PORTRAIT_CATEGORY_PATTERN.test(haystack)
@@ -770,6 +787,8 @@ function normalizeTemplateCategory(template: PromptTemplateInput): PromptTemplat
   const hasArtIllustrationIntent = ART_ILLUSTRATION_PATTERN.test(haystack)
 
   if (template.category === '摄影与文档') {
+    if (template.id.startsWith('style-') && /摄影|场景|叙事/.test(title)) return '摄影与写实'
+    if (/拆解/.test(title)) return '图表与信息图'
     if (hasScreenIntent) return '摄影与写实'
     if (hasSocialInterfaceIntent || hasUiIntent) return 'UI 与界面'
     if (hasDocumentIntent) return '文档与教程'
@@ -855,20 +874,30 @@ function normalizeTemplateCategory(template: PromptTemplateInput): PromptTemplat
 }
 
 function inferSubcategory(template: PromptTemplateInput, category = normalizeTemplateCategory(template)): PromptTemplateSubcategory {
+  const title = template.title
   const haystack = getTemplateClassificationHaystack(template)
 
-  if (category === '品牌与空间') return '品牌与空间'
-
-  if (template.title.includes('通用模板') || template.tags.includes('通用模板')) return '通用模板'
+  if (title.includes('通用模板') || template.tags.includes('通用模板')) return '通用模板'
+  if (category === '品牌与空间') {
+    if (/(室内|客厅|卧室|家装|\binterior\b)/i.test(title)) return '室内场景'
+    if (/(建筑|住宅|空间规划|平面图|立面|\barchitecture\b)/i.test(title)) return '建筑空间'
+    if (/(品牌|标志|识别|\blogo\b|\bVI\b)/i.test(title)) return '品牌 VI'
+    if (template.subcategory === '室内场景' || template.subcategory === '建筑空间' || template.subcategory === '品牌 VI') {
+      return template.subcategory
+    }
+    return '品牌与空间'
+  }
 
   if (category === '人物写真') {
-    if (/(情侣|couple)/i.test(haystack)) return '生活写真'
+    if (/(情侣|夫妻|双人婚纱|\bcouple\b)/i.test(title) || template.subcategory === '情侣写真') return '情侣写真'
+    if (/(情侣|\bcouple\b)/i.test(haystack)) return '生活写真'
     if (/(时尚|美妆|fashion|beauty|editorial|glam|杂志|高端|影棚肖像)/i.test(haystack)) return '时尚写真'
     if (/(日常|生活|公园|卧室|窗边|居家|家居|床边|镜自拍|自拍|胶片|街拍|纪实|抓拍|旅行|咖啡馆|镜子|room|bedroom|home|lifestyle|candid)/i.test(haystack)) return '生活写真'
     return '人像写真'
   }
 
   if (category === '摄影与写实') {
+    if (/(街拍|街头.*摄影|\bstreet photography\b)/i.test(title)) return '街拍摄影'
     if (FOOD_PHOTO_PATTERN.test(haystack)) return '美食摄影'
     if (CINEMATIC_PHOTO_PATTERN.test(haystack)) return '电影感摄影'
     if (LANDSCAPE_PHOTO_PATTERN.test(haystack)) return '风景摄影'
@@ -878,19 +907,30 @@ function inferSubcategory(template: PromptTemplateInput, category = normalizeTem
   }
 
   if (category === '文档与教程') {
+    if (/(报告|鉴定书|\breport\b)/i.test(title)) return '报告模板'
     if (PRESENTATION_DOCUMENT_PATTERN.test(haystack)) return '说明文档'
     if (JOURNAL_PATTERN.test(haystack)) return '手账素材'
     if (RECIPE_PATTERN.test(haystack)) return '菜谱食谱'
+    if (/(教程|步骤|操作指南|\btutorial\b)/i.test(title)) return '教程步骤'
     if (/(手写|笔记|notebook|白板|板书|药方|处方|试卷|涂鸦)/i.test(haystack)) return '手写笔记'
     return '说明文档'
   }
 
   if (category === 'UI 与界面') {
-    if (/(小红书|抖音|微博|朋友圈|帖子|直播|社媒|instagram|tiktok|social|feed|post|截图)/i.test(haystack)) return '社媒截图'
-    return '移动 App'
+    if (/(仪表盘|数据看板|管理后台|\bdashboard\b)/i.test(title) || template.subcategory === '网页仪表盘') return '网页仪表盘'
+    if (/(设计系统|组件库|组件板|界面组件|UI\s*系统)/i.test(title) || template.subcategory === 'UI 系统') return 'UI 系统'
+    if (/(屏幕样机|屏幕实拍|显示器样机|\bscreen mockup\b)/i.test(title) || template.subcategory === '屏幕样机') return '屏幕样机'
+    if (/(小红书|抖音|微博|朋友圈|发帖|帖子|直播|社媒|instagram|tiktok|\b(?:social media|feed|post page|twitter)\b)/i.test(title) ||
+        template.subcategory === '社媒截图') return '社媒截图'
+    if (/(手机|移动端|移动界面|\bapp\b)/i.test(title) || template.subcategory === '移动 App') return '移动 App'
+    if (SOCIAL_INTERFACE_PATTERN.test(haystack)) return '社媒截图'
+    return '产品界面'
   }
 
   if (category === '图表与信息图') {
+    if (/(论文图|论文插图|\bresearch figure\b)/i.test(title)) return '研究论文图'
+    if (/(流程图|\bflowchart\b)/i.test(title)) return '流程图'
+    if (/(地图|时间线|\btimeline\b)/i.test(title)) return '地图时间线'
     if (KNOWLEDGE_GRAPH_PATTERN.test(haystack)) return '知识图谱'
     if (FLOWCHART_PATTERN.test(haystack)) return '流程图'
     if (RESEARCH_FIGURE_PATTERN.test(haystack)) return '技术拆解'
@@ -900,6 +940,10 @@ function inferSubcategory(template: PromptTemplateInput, category = normalizeTem
   }
 
   if (category === '海报与排版') {
+    if (/(排版|字体|字形|typography)/i.test(title)) return '字体排版'
+    if (/(画册|刊物|出版物|杂志跨页)/i.test(title)) return '出版物'
+    if (/(水墨|手绘|水彩|素描|彩铅|线稿|工笔)/i.test(title)) return '手绘风格'
+    if (/(艺术风格|概念插画|编辑插画)/i.test(title)) return '插画艺术'
     if (CARTOON_PATTERN.test(haystack)) return '卡通风格'
     if (HAND_DRAWN_PATTERN.test(haystack)) return '手绘风格'
     if (/(城市|旅行|波士顿|硅谷|成都|city|travel)/i.test(haystack)) return '旅行城市'
@@ -910,7 +954,8 @@ function inferSubcategory(template: PromptTemplateInput, category = normalizeTem
   }
 
   if (category === '商品与电商') {
-    if (/(包装|packaging|瓶|罐|盒|成分)/i.test(haystack)) return '包装卖点'
+    if (COMMERCE_DETAIL_PATTERN.test(title) || template.subcategory === '电商详情') return '电商详情'
+    if (/(包装|瓶身设计|标签设计|\bpackaging\b)/i.test(title) || template.subcategory === '包装卖点') return '包装卖点'
     return '商品广告'
   }
 
@@ -937,7 +982,7 @@ function normalizeTemplate(template: PromptTemplateInput): PromptTemplate {
   const sourcePrompt = stripPromptSourceChatter(overriddenTemplate)
   const promptForClassification = sourcePrompt || overriddenTemplate.prompt
   const classificationTemplate = { ...overriddenTemplate, prompt: promptForClassification }
-  const category = normalizeTemplateCategory(classificationTemplate)
+  const category = REPOSITORY_TEMPLATE_CATEGORIES.get(template.id) ?? normalizeTemplateCategory(classificationTemplate)
   const subcategory = normalizeTemplateSubcategory(classificationTemplate, category)
   const description = normalizeTemplateDescription(classificationTemplate, category, subcategory)
   const prompt = isSourceDefinedTemplate(overriddenTemplate)
@@ -990,7 +1035,7 @@ function dedupeTemplates(templates: PromptTemplateInput[]) {
 export const BUILT_IN_PROMPT_TEMPLATES: PromptTemplate[] = dedupeTemplates(EXPANDED_PROMPT_TEMPLATES)
 
 function normalizeQuery(query: string) {
-  return query.trim().toLowerCase()
+  return query.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ')
 }
 
 export function getPromptTemplatesByCategory(category: PromptTemplateCategory | '全部') {
@@ -1022,15 +1067,26 @@ export function searchPromptTemplates(query: string, templates = BUILT_IN_PROMPT
   const normalizedQuery = normalizeQuery(query)
   if (!normalizedQuery) return templates
 
-  return templates.filter((template) => {
-    const haystack = [
-      template.title,
+  const terms = normalizedQuery.split(' ')
+  const titleMatches: PromptTemplate[] = []
+  const otherMatches: PromptTemplate[] = []
+  for (const template of templates) {
+    const title = normalizeQuery(template.title)
+    if (terms.every((term) => title.includes(term))) {
+      if (title === normalizedQuery) titleMatches.unshift(template)
+      else titleMatches.push(template)
+      continue
+    }
+    const haystack = normalizeQuery([
+      title,
       template.category,
       template.subcategory,
       template.description,
       template.tags.join(' '),
+      template.source,
       template.prompt,
-    ].join('\n').toLowerCase()
-    return haystack.includes(normalizedQuery)
-  })
+    ].join(' '))
+    if (terms.every((term) => haystack.includes(term))) otherMatches.push(template)
+  }
+  return [...titleMatches, ...otherMatches]
 }

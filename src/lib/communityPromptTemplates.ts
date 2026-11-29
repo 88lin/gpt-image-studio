@@ -2,6 +2,1085 @@ import type { PromptTemplateInput } from './promptTemplates'
 
 export const COMMUNITY_PROMPT_TEMPLATES: PromptTemplateInput[] = [
   {
+    "id": "evolink-poster-case365",
+    "title": "桌上地图与纸模旅行计划",
+    "category": "海报与排版",
+    "subcategory": "旅行城市",
+    "description": "把真实地图、立体地标和旅行物件组合成行程封面。",
+    "tags": [
+      "路线地图",
+      "纸模",
+      "文旅封面"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @Naiknelofar788",
+    "sourceUrl": "https://x.com/Naiknelofar788/status/2064532259596816668",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-prompts@main/images/poster_case365/output.jpg",
+    "imageAlt": "桌上地图与纸模旅行计划示例图",
+    "prompt": "从稍高于桌面的位置拍摄一张［目的地］旅行策划静物。暖木桌上铺有标出江河与道路的地图，地标、山水和代表性街区以手工纸模从对应的地理位置立起来。一条红色虚线按［站点顺序］连接各处，让小旅人背着包、拖着行李沿途前进。桌角摆行程手册、车票、相机和显示当地旅行网络的手机。黑色台灯与暖窗光照出纸张毛边和木纹，焦点放在中部地图。保留地标间的空间关系，桌面四周留白，地名只写提供的版本。",
+    "tips": [
+      "用可靠的地图和三至五个真实站点作为输入。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case381",
+    "title": "从手机屏幕展开的照片长带",
+    "category": "UI 与界面",
+    "subcategory": "屏幕样机",
+    "description": "让产品图片从手机样机中形成一条实体照片带，适合应用和服务宣传。",
+    "tags": [
+      "应用样机",
+      "手机界面",
+      "照片长带"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @Samann_ai",
+    "sourceUrl": "https://x.com/Samann_ai/status/2064420488445567481",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/poster_case381/output.jpg",
+    "imageAlt": "从手机屏幕展开的照片长带示例图",
+    "prompt": "制作一张［应用或品牌］的竖版三维样机。让一部现代手机以微微倾斜的角度悬浮在画面中心。连续的照片带从屏幕内部自然延伸出来，在手机周围弯折并绕到设备背后，像柔韧的实体相纸；依次展示［产品、界面、服务场景］，照片顺序清楚、不被转折截断。背景为暖米白和细纹石材，柔和的日光在背墙投下斜窗影，设备上有轻微反射。保留屏幕内容和相纸边缘的清晰度，上方留出短标题的位置，四周少放道具。",
+    "tips": [
+      "上传界面截图和产品照片可减少画面文字失真。"
+    ]
+  },
+  {
+    "id": "evolink-ui-case169",
+    "title": "金属徽印浮雕标志",
+    "category": "品牌与空间",
+    "subcategory": "品牌 VI",
+    "description": "把已有标志表现成从金属表面隆起的浮雕，适合品牌材质测试。",
+    "tags": [
+      "标志",
+      "金属浮雕",
+      "材质样机"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @iamaiistudio",
+    "sourceUrl": "https://x.com/iamaiistudio/status/2063065673740497022",
+    "recommendedSize": "1:1",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-prompts@main/images/ui_case169/output.jpg",
+    "imageAlt": "金属徽印浮雕标志示例图",
+    "prompt": "以上传的［品牌标志］为造型参考，生成一张正视近景材质图。画面由一整块连续的金属平面填满，标志像冲压徽印一样从基面整体隆起，保留原标志的比例、内部留白与笔画轮廓。银灰可用拉丝钢，暖金可用细拉丝合金，深色可用阳极氧化铝。用侧上方宽柔光照出凸起的亮边和贴面的自阴影，径向细拉丝与浅颗粒均匀分布。下方按需居中排一行小字标注品牌、年份或材质，图形边缘清楚，背景不加接缝或其他标识。",
+    "tips": [
+      "先上传干净的黑白标志图，便于保留原始比例。"
+    ]
+  },
+  {
+    "id": "evolink-ad-creative-case183",
+    "title": "限量周边展厅静物",
+    "category": "商品与电商",
+    "subcategory": "商品广告",
+    "description": "用主商品、品牌周边和暗色展厅光线表现限量上新。",
+    "tags": [
+      "周边",
+      "展厅静物",
+      "品牌上新"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @iamaiistudio",
+    "sourceUrl": "https://x.com/iamaiistudio/status/2062279671618957656",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-prompts@main/images/ad-creative_case183/output.jpg",
+    "imageAlt": "限量周边展厅静物示例图",
+    "prompt": "为［品牌］制作一张限量周边上新海报。选一件最有辨识度的商品作为主角，放在画面偏右的展台上，搭配一件合适的周边，例如帽衫、帆布袋或杯子。背景选品牌的深辅色，搭配有细纹的展厅墙面及暗实的台座，让周边采用与背景拉开对比的奶油白或驼色。用 50 或 85 毫米等效焦距，主商品锐利，后景柔和，侧光突出织物、印花或金属细节。左侧整齐地预留品牌名、真实标语和发售日期的位置。仅采用输入的商品与文案。",
+    "tips": [
+      "同一组海报只替换主商品和周边，保持机位、背景与留白一致。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case331",
+    "title": "果实花园浆果科普海报",
+    "category": "图表与信息图",
+    "subcategory": "信息图",
+    "description": "用悬浮立体果园和短标签介绍浆果外观、花朵与食用方式。",
+    "tags": [
+      "浆果",
+      "自然科普",
+      "立体插画"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @92digitalartArt",
+    "sourceUrl": "https://x.com/92digitalartArt/status/2062237147260756025",
+    "recommendedSize": "9:16",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-prompts@main/images/poster_case331/output.jpg",
+    "imageAlt": "果实花园浆果科普海报示例图",
+    "prompt": "画一张 9:16 的浆果科普海报。中间是一座纵向的微缩果园，分层摆放放大的草莓、蓝莓、覆盆子、黑莓和小花，果实像圆润的三维玩具。让露珠、枝叶、小篮和底部水果挞串起场景，背景从淡粉过渡到蜜桃和薄荷色。用纤细引线指向各果实，在旁边排中文名称和提供的简短特征，图中尽量保留可辨认的真实果形。右下设置一张草莓形的小知识卡，只写提供的事实。读者从标题看向中央果园，再按标签顺序阅读。",
+    "tips": [
+      "先准备各浆果的中文名称和外形特点，检查标注对象是否对应。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case332",
+    "title": "上世纪中叶套色印刷插图",
+    "category": "海报与排版",
+    "subcategory": "出版物",
+    "description": "以柔和几何形和叠印质地绘制杂志、博物馆出版物或绘本插画。",
+    "tags": [
+      "出版插画",
+      "套色印刷",
+      "几何造型"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @Goodmanprotocol",
+    "sourceUrl": "https://x.com/Goodmanprotocol/status/2062235491588849920",
+    "recommendedSize": "3:4",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/poster_case332/output.jpg",
+    "imageAlt": "上世纪中叶套色印刷插图示例图",
+    "prompt": "围绕［主题］画一张 3:4 的杂志出版插图。像上世纪中叶自然读物里的套色版画，用八至十个以内的几何动植物、物件、建筑或象征形状组成不对称群组，读者可以从相邻小图理解主题。以中性白纸为底，保留柔和的矿物蓝、灰绿、退红和少量深蓝，阴影用干净的平色块表示。细纸纹、浅水粉刷痕、轻微漏印和套色错位在近看时可见。形体圆润、细节克制，四周留有连续的纸白，不用强渐变、重旧化或立体投影。",
+    "tips": [
+      "适合一页一主题，先确定能识别主题的三件核心物件。"
+    ]
+  },
+  {
+    "id": "evolink-ui-case166",
+    "title": "白底食物结构工程注释图",
+    "category": "图表与信息图",
+    "subcategory": "技术拆解",
+    "description": "在真实食物图上叠加黑色注释、尺寸和局部剖视。",
+    "tags": [
+      "食物结构",
+      "工程注释",
+      "白底图"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @iamaiistudio",
+    "sourceUrl": "https://x.com/iamaiistudio/status/2062264967722934629",
+    "recommendedSize": "1:1",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/ui_case166/output.jpg",
+    "imageAlt": "白底食物结构工程注释图示例图",
+    "prompt": "做一张 1:1 的［食物名称］结构图。白色摄影台上放一份真实质地的食物主体，在清楚可见的外轮廓上叠加建筑制图般的黑色细线。把［食材或结构］用短引线逐个标在主体外围，侧边另留一小块位置画局部剖面或分层轮廓。只填写已提供的尺寸、配料与份量，用标尺线和少量实心箭头表达结构方向或装配顺序。左上角用手绘细框标出食物名称，主体保留真实光影，注释统一黑字，画面疏朗，无水印。",
+    "tips": [
+      "如要用作菜单或教材，请核对食材、份量和引线。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case324",
+    "title": "撕纸开罐的果粒汽水广告",
+    "category": "商品与电商",
+    "subcategory": "商品广告",
+    "description": "以跨越背景与罐体的撕纸口展示果粒，突出铝罐与果汁材质反差。",
+    "tags": [
+      "铝罐",
+      "撕纸",
+      "饮料主图"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @iamaiistudio",
+    "sourceUrl": "https://x.com/iamaiistudio/status/2061570275595186603",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/poster_case324/output.jpg",
+    "imageAlt": "撕纸开罐的果粒汽水广告示例图",
+    "prompt": "为［果味汽水］制作一张竖版商品广告。铝罐居中置于带微细纸纤维的［背景色］布景前。一条略向左上倾斜的撕纸缝横跨画面，穿过铝罐中部并与两侧纸面连续。撕开处露出饱满有光泽的［果粒］，果粒堆叠清楚而不遮盖罐身主标。撕缝左端将纸卷成一圈紧密的立体卷边，纸纤维与刷纹铝在柔侧光下清晰可见，卷边下留真实阴影。使用提供的品牌字、口味和成分说明，底部用一枚小果实插图回应罐内果粒。",
+    "tips": [
+      "先用一张罐身参考图确定包装外观，用果色选择背景与标签色。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case325",
+    "title": "从纪念卡长出来的街区",
+    "category": "海报与排版",
+    "subcategory": "旅行城市",
+    "description": "用一张纪念票卡连接城市地标、街道和地方交通。",
+    "tags": [
+      "纪念票卡",
+      "城市微缩",
+      "文旅物料"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @Goodmanprotocol",
+    "sourceUrl": "https://x.com/Goodmanprotocol/status/2061507567478780074",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/poster_case325/output.jpg",
+    "imageAlt": "从纪念卡长出来的街区示例图",
+    "prompt": "设计一张 4:5 的［城市］旅游纪念卡广告。前景手持一张有票号、城市名和压纹图案的收藏卡，卡面采用［当地视觉元素］。让［地标］从卡面的一端长出，如同卡的立体挂饰，其周围再顺着卡的边缘展开微缩街道、立面、沿街小店、树木与［地方交通工具］。结构要与票卡自然连成一体，卡的纸边、浮雕纹样和立体街区形成清楚层次。使用傍晚的暖光、柔暗背景和少量纸张反光，短文字沿卡边排。控制景物数量，保持主要地标清晰。",
+    "tips": [
+      "票卡可替换为博物馆票、地铁纪念卡或文旅明信片。每次只突出一个地标。"
+    ]
+  },
+  {
+    "id": "evolink-ui-case162",
+    "title": "品牌色与字体规范展示板",
+    "category": "品牌与空间",
+    "subcategory": "品牌 VI",
+    "description": "从现有标志出发，把颜色、字体和应用示例整理成客户提案一页。",
+    "tags": [
+      "品牌规范",
+      "色板",
+      "字体系统"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @Ciri_ai",
+    "sourceUrl": "https://x.com/Ciri_ai/status/2060938931588472932",
+    "recommendedSize": "16:9",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-prompts@main/images/ui_case162/output.jpg",
+    "imageAlt": "品牌色与字体规范展示板示例图",
+    "prompt": "根据上传的［品牌标志］制作一张横版视觉规范板。左侧展示标志的主标、反白版和最小留白示例，旁边用三个简短词解释品牌性格。中间把三至五种主色、辅色和少量强调色排成色板，标注十六进制色值及适用位置；另给一行浅色、深色和渐变组合。右侧用中文标题、正文和数据的样例展示字号、字重与行距，底边加入一个名片或包装的小应用。以统一网格对齐所有区块，保持原标志轮廓，避免将建议色号混入原品牌规范。",
+    "tips": [
+      "使用已经确认的色值和字体名称，检查示例字与编码是否一致。"
+    ]
+  },
+  {
+    "id": "evolink-portrait-case237",
+    "title": "材质灵感汽车概念设计板",
+    "category": "商品与电商",
+    "subcategory": "商品广告",
+    "description": "将输入物件的轮廓、材质与视觉动势迁移到汽车概念图。",
+    "tags": [
+      "汽车概念",
+      "工业设计",
+      "材料板"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @Gdgtify",
+    "sourceUrl": "https://x.com/Gdgtify/status/2057541939587878914",
+    "recommendedSize": "16:9",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/portrait_case237/output.jpg",
+    "imageAlt": "材质灵感汽车概念设计板示例图",
+    "prompt": "根据［灵感物件］设计一款汽车概念，并输出一张横版设计板。先从物件提取三项特征，例如曲面走向、材料纹理和连接方式，再将它们对应到车身比例、前脸与内饰细节。左侧放一张四分之三角度外观主图，保留整车轮廓和轮胎接地阴影；右侧排一张内饰局部与两张材质特写，下面用少量中文注释说明各自对应的原物特征。配色从原物提取，场景用干净的棚光。动力、尺寸与性能栏只填写已提供的规格，概念部分另行标注。",
+    "tips": [
+      "适合和产品参考图一起用，优先明确决定车身形态的两三个观察。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case302",
+    "title": "蓝莓薰衣草汽水手账广告",
+    "category": "摄影与写实",
+    "subcategory": "美食摄影",
+    "description": "把饮料实拍质感与手账涂绘结合，适合季节限定饮品。",
+    "tags": [
+      "果味汽水",
+      "饮品摄影",
+      "手账拼贴"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @john_my07",
+    "sourceUrl": "https://x.com/john_my07/status/2057417084259487783",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/poster_case302/output.jpg",
+    "imageAlt": "蓝莓薰衣草汽水手账广告示例图",
+    "prompt": "拍一杯蓝莓薰衣草汽水作为竖版新品海报中心。透明杯里从蓝紫渐变到浅色气泡层，杯顶是淡薰衣草奶沫，冰块透明，杯壁保留细小水珠。用柔窗光照出气泡和液体层次，背景由奶油白手账纸、毛边便签与浅灰蓝胶带组成。围绕杯子手绘少量蓝莓、薰衣草、星点和配料方向箭头，留下可读的中文饮品名称和一行描述。手绘线和纸片集中在外围，让杯身保持完整清楚。配色以浅薰衣草、雾蓝和奶油白为主。",
+    "tips": [
+      "用真实杯型与配方色块约束成品，装饰图形不要遮挡杯壁。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case303",
+    "title": "科学概念字形海报",
+    "category": "海报与排版",
+    "subcategory": "字体排版",
+    "description": "用概念自身的结构构成字母，适合科学杂志、学术活动或课堂封面。",
+    "tags": [
+      "科学",
+      "概念海报",
+      "实验字体"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @Gdgtify",
+    "sourceUrl": "https://x.com/Gdgtify/status/2057297076032262574",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/poster_case303/output.jpg",
+    "imageAlt": "科学概念字形海报示例图",
+    "prompt": "设计一张以［科学概念］为主标题的海报，每个字母都由概念自身结构构成，仍然清楚可读。若主题是「DNA」，用双螺旋骨架、弧线与横向梯级构成字母。若是「CARBON」，用六边形与化学键形成转折与闭环；若是「GRAVITY」，线条沿重力中心轻微弯曲。选深色黑板配白细线，或以蓝图纸配明亮的蓝图线。保持照明与线重一致，四周留空，只有一行简短的中文副标题。造型用于解释概念，不堆叠实验室照片或无关化学符号。",
+    "tips": [
+      "先指定唯一的科学概念和确切写法，检查字形可辨认且符号正确。"
+    ]
+  },
+  {
+    "id": "evolink-portrait-case188",
+    "title": "釜山海边水彩旅行手账",
+    "category": "海报与排版",
+    "subcategory": "旅行城市",
+    "description": "把釜山咖啡馆、甘川彩色房屋和近景票据组织成一页旅行插画。",
+    "tags": [
+      "釜山",
+      "旅行手账",
+      "水彩"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @Sairah_0",
+    "sourceUrl": "https://x.com/Sairah_0/status/2056580402761155037",
+    "recommendedSize": "3:4",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/portrait_case188/output.jpg",
+    "imageAlt": "釜山海边水彩旅行手账示例图",
+    "prompt": "用水彩和墨线画一页釜山旅行手账。主画面是海边咖啡馆，一位成年东亚旅客穿奶油色开衫，在靠窗木桌写日记。窗外有日光下的海面，旁边把甘川文化村依山而建的彩色房屋画成一块明信片式插图。桌边放咖啡、贝壳和胶片相机。以胶带固定地图、登机牌和小邮戳，柔和的蓝、暖粉与米色从几个纸片自然延续。纸纹细腻，标题地点和简短手写注记使用给定中文，保留适量留白以区分主场景与旅途碎片。",
+    "tips": [
+      "可以替换成其他亚洲海滨城市，保留当地地标和票据。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case294",
+    "title": "电影角色造型与机位提案板",
+    "category": "文档与教程",
+    "subcategory": "说明文档",
+    "description": "以人物多机位、表情、服装材质和光线统一为电影角色提案。",
+    "tags": [
+      "角色提案",
+      "电影布光",
+      "多机位"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @Mind_Boticni",
+    "sourceUrl": "https://twitter.com/Mind_Boticni/status/2056793598243553464",
+    "recommendedSize": "16:9",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@e2a269ad1a055a0b4f6c1e170341c6c1aba30faa/images/poster_case294/output.jpg",
+    "imageAlt": "电影角色造型与机位提案板示例图",
+    "prompt": "为［影片］中的一位成年亚洲角色制作一页横版导演提案文档。用同一套服装、身形、发型与神态设计，横向安排正面、四分之三侧面、侧面与背面的行走姿态，尽量保留动作连续性。边缘穿插两个细小的情绪特写和皮革、麻布或风化织物的材质图。主肖像稍大，采用伦勃朗式侧光与 35 毫米宽银幕镜头观感。画面按不同视觉重心错落布局，尺寸和制作备注用短行排在空白处，整体低饱和、光线统一，所有视图都能识别为同一角色。",
+    "tips": [
+      "先给一张本人或授权角色的参考照，再分别写明服装、表情和灯光。"
+    ]
+  },
+  {
+    "id": "evolink-ui-case148",
+    "title": "追光遮阳廊架技术展板",
+    "category": "品牌与空间",
+    "subcategory": "建筑空间",
+    "description": "从太阳轨迹、转轴和百叶运动推导到最终廊架的实景布光。",
+    "tags": [
+      "可动建筑",
+      "遮阳结构",
+      "技术展板"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @Gdgtify",
+    "sourceUrl": "https://x.com/Gdgtify/status/2055773537257034007",
+    "recommendedSize": "16:9",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/ui_case148/output.jpg",
+    "imageAlt": "追光遮阳廊架技术展板示例图",
+    "prompt": "制作一页 16:9 的［可动遮阳廊架］概念展板。顶部排太阳高度与方位的示意，用早、中、晚三个角度标记影子变化。两侧展示多轴转接、可调百叶与支撑框架的线框详图，颜色与编号和主图对应。下半部是架体在庭院中的写实渲染，午后日光穿过浅色百叶，在地面投下清晰的几何影纹。材料选哑光金属与半透明玻璃，配少量现场动线轮廓。图纸与效果图的构件数量、位置和运动方向保持一致，尺寸和转角只用提供的设计数据。",
+    "tips": [
+      "优先输入建筑朝向、遮阳范围和构件尺寸。方案用于概念展示，技术数值要按原图核对。"
+    ]
+  },
+  {
+    "id": "evolink-ui-case145",
+    "title": "湿地修复景观三段式展板",
+    "category": "品牌与空间",
+    "subcategory": "建筑空间",
+    "description": "把生态分析、全景鸟瞰和水土剖面放进同一张竞赛展板。",
+    "tags": [
+      "湿地景观",
+      "生态设计",
+      "建筑展板"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @iamaiistudio",
+    "sourceUrl": "https://x.com/iamaiistudio/status/2054654236705845670",
+    "recommendedSize": "3:4",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/ui_case145/output.jpg",
+    "imageAlt": "湿地修复景观三段式展板示例图",
+    "prompt": "制作一张 3:4 的湿地修复展板，从上到下分三段。顶部用浅绿与软青的半透明图层叠加水流、步行路径、连通栖息地和植被分区，白色细虚线和简短中文标注保持收敛。中部为占比最大的全景鸟瞰，呈现湿地、池塘、蜿蜒步道、生态沟和植被斑块，远方略带薄雾。底部画一条连续剖面，对齐上方地形，展示土层、根系、雨水收集与地下渗流等关系；箭头按实际方向指示。采用去饱和绿、土棕与浅水蓝，薄纸面纹理贯穿整页。",
+    "tips": [
+      "若用于真实项目，先给场地底图、水位和剖切线，检查渲染与剖面一致。"
+    ]
+  },
+  {
+    "id": "evolink-ui-case146",
+    "title": "设计作品集桌面样机",
+    "category": "UI 与界面",
+    "subcategory": "屏幕样机",
+    "description": "让网页作品集、已印刷海报与品牌卡片出现在同一个工作室场景。",
+    "tags": [
+      "作品集",
+      "网页样机",
+      "桌面摄影"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @abs_uiux",
+    "sourceUrl": "https://x.com/abs_uiux/status/2054594512983310572",
+    "recommendedSize": "16:9",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/ui_case146/output.jpg",
+    "imageAlt": "设计作品集桌面样机示例图",
+    "prompt": "制作一张设计作品集的横版跨媒介样机。桌面中央摆一台笔记本电脑，屏幕显示［作品集首页］及三到四张项目卡，网格、导航和标题清晰。把同一项目的两张海报分别陈列在墙面和桌面，色板、标志和图片与屏幕中的对应案例保持一致。桌上另放名片、记事本、笔和一盏台灯，轻微侧窗光在纸张与设备边缘留下真实阴影。让设备、印刷样张和小物分出前后层次，台面整齐、不过度摆满，界面文字仅使用输入的内容。",
+    "tips": [
+      "先上传首页截图和印刷物设计稿，可以让网页和实物样张保持一致。"
+    ]
+  },
+  {
+    "id": "evolink-ad-creative-case177",
+    "title": "抹茶燕麦脆配料平铺广告",
+    "category": "商品与电商",
+    "subcategory": "商品广告",
+    "description": "用同色系背景和围绕包装的真实配料表现一款早餐商品。",
+    "tags": [
+      "谷物脆",
+      "早餐",
+      "俯拍广告"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @Sairah_0",
+    "sourceUrl": "https://x.com/Sairah_0/status/2054111354202779672",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-prompts@main/images/ad-creative_case177/output.jpg",
+    "imageAlt": "抹茶燕麦脆配料平铺广告示例图",
+    "prompt": "为［抹茶燕麦脆］拍摄一张俯视商品海报。哑光绿色自立袋放在正中，按真实包装保留品牌、净含量和名称。近旁分组排奇异果切片、燕麦、杏仁、奇亚籽、一小碟抹茶粉与盛成品的早餐碗。用同色系抹茶绿背景，配柔和棚光和自然落影，细看能分辨粉末、坚果和谷粒质地。上方排居中的简短中文标题，配少量手写细箭头指向真实配料。配料与成分以输入为准，画面保持对称但让零星谷粒自然散落。",
+    "tips": [
+      "同款不同口味可沿用构图网格，只更换包装、配料和背景色。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case255",
+    "title": "野生动物栖息档案海报",
+    "category": "图表与信息图",
+    "subcategory": "信息图",
+    "description": "主动物照片搭配形态、食物和栖息地注释，适合做物种科普。",
+    "tags": [
+      "野生动物",
+      "物种档案",
+      "科学图解"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @sha_zdiii",
+    "sourceUrl": "https://x.com/sha_zdiii/status/2054229209460117552",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-prompts@main/images/poster_case255/output.jpg",
+    "imageAlt": "野生动物栖息档案海报示例图",
+    "prompt": "为［物种］制作一张物种档案海报。以真实形态和正确栖息环境为前提，让动物占据画面中央大部分区域，眼睛、鳞片或毛发对焦清楚，背景以柔和的环境光与虚实层次表现。把外形特征、适应行为、食物、分布与保护状态分成几组短注释放在外围，引线指向对应器官或环境。底边留一条小区域，配剪影比例尺、栖息地简图和清晰的科普信息。标题用提供的中文名和学名，说明数据严格以输入为准，不添加拍摄地点或保护等级。",
+    "tips": [
+      "给出物种可靠参考图和事实表，再核对栖息地与比例尺。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case256",
+    "title": "图纸上搭建的古城微缩工地",
+    "category": "品牌与空间",
+    "subcategory": "建筑空间",
+    "description": "在摊开的建筑图上展开城墙、脚手架和施工过程，适合历史展陈。",
+    "tags": [
+      "古城",
+      "微缩展陈",
+      "施工场景"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @Naiknelofar788",
+    "sourceUrl": "https://x.com/Naiknelofar788/status/2054221110372405534",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/poster_case256/output.jpg",
+    "imageAlt": "图纸上搭建的古城微缩工地示例图",
+    "prompt": "在一张铺开的［古城建筑图］上搭出微缩工地。城墙、楼台、街巷和仪式场所分别处在不同建造阶段，基础与纸面线稿自然衔接。用相符时代的脚手架、坡道、手工具、推车、石料和木架表现施工方法；比例小人做搬运、测量或拼装，保持人物简洁。地表从纸面的墨线过渡到沙土、碎石与木屑。略高机位取前后景深，窗光和暖桌灯照出木纹、石材缝隙与图纸折痕。保留部分原图比例线可见，使展陈模型的结构容易读懂。",
+    "tips": [
+      "历史场景以提供的时代和建筑资料为准，图纸上的结构要与模型对应。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case169",
+    "title": "三口味黑金巧克力系列图",
+    "category": "商品与电商",
+    "subcategory": "商品广告",
+    "description": "用固定黑金包装与光线，为不同口味分别配置食材、点缀色和短文案。",
+    "tags": [
+      "巧克力",
+      "多口味系列",
+      "黑金包装"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @SPEEDAI07",
+    "sourceUrl": "https://x.com/SPEEDAI07/status/2049459155086500321",
+    "recommendedSize": "1:1",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-prompts@main/images/poster_case169/output.jpg",
+    "imageAlt": "三口味黑金巧克力系列图示例图",
+    "prompt": "为虚构品牌［品牌名］设计一组 1:1 的高级巧克力商品广告。每张以同一款巧克力条居中拍摄，保留哑黑纸包装、低调金箔和衬线品牌字作为共同识别。分别设计血橙黑巧、海盐开心果和覆盆子三款：每款只更换点缀色与旁边的一两样可辨认配料，不改变包装网格。用单向柔光照出巧克力、纸面纹理和薄薄的金属反光，背景压暗，底边留一行短标题与行动文案。按每款单幅输出，同组图构图、焦距和留白一致。",
+    "tips": [
+      "列出每款真实配料和包装色再生图，避免把三款安排在同一张里。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case151",
+    "title": "微缩工匠搭建乳液瓶广告",
+    "category": "商品与电商",
+    "subcategory": "商品广告",
+    "description": "用围绕大号乳液泵瓶的微型施工场景表达制作工艺。",
+    "tags": [
+      "护肤品",
+      "泵瓶",
+      "微缩广告"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @Strength04_X",
+    "sourceUrl": "https://x.com/Strength04_X/status/2048074514278563949",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-prompts@main/images/poster_case151/output.jpg",
+    "imageAlt": "微缩工匠搭建乳液瓶广告示例图",
+    "prompt": "拍一张［润肤乳］的微缩广告。把奶油白色金泵瓶放大并放在圆形底座正中，保留品牌标签与泵头结构。周围一组穿芥末黄工装、白色安全帽的比例工匠沿小脚手架工作，有人用滚筒处理瓶身，有人操纵吊臂搬运金色装饰，底部安排一辆运送物料的小车、几个橙色锥筒和细管道。小道具沿瓶身外围分布，主要图标和产品名清楚。暖米色背景配广角柔棚光和轻微移轴景深，保留施工模型的细节而不抢产品视觉。",
+    "tips": [
+      "上传正面包装图，把标签区指定为留净区。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case160",
+    "title": "青花瓷商品九镜广告分镜",
+    "category": "文档与教程",
+    "subcategory": "说明文档",
+    "description": "把一张瓷器参考照拆成九个镜头，兼顾环境、用途、工艺和收尾。",
+    "tags": [
+      "商品分镜",
+      "青花瓷",
+      "九宫格"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @Magncsans",
+    "sourceUrl": "https://x.com/Magncsans/status/2047876253898903594",
+    "recommendedSize": "9:16",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-prompts@main/images/poster_case160/output.jpg",
+    "imageAlt": "青花瓷商品九镜广告分镜示例图",
+    "prompt": "根据上传的［青花瓷小器物］商品照制作 15 秒竖屏广告分镜，整页为 3 列 3 行深色分镜板，九格都使用同一器物和花纹。顺序为：桌面与橱窗全景、商品主视中景、青花纹样微距、手部展示实际用途、俯视内腔或容量、流动清水下清洗、翻面查看底足细节、夜间台灯下的使用氛围、带品牌短句的静物结尾。逐格写中文镜头名、连续时间段和一句动作或机位说明，累计时长为 15 秒。整体暖棚光、浅景深与中式桌面色调一致。",
+    "tips": [
+      "原案例用青花瓷小件，可替换为茶托或瓷杯，按商品用途改写第四、五格。"
+    ]
+  },
+  {
+    "id": "evolink-case-case112",
+    "title": "黑丝绒上的食物标本解剖",
+    "category": "图表与信息图",
+    "subcategory": "技术拆解",
+    "description": "将一半原形、一半剖面的食物悬置在黑底，贴着表面标明分层。",
+    "tags": [
+      "食品标本",
+      "剖面",
+      "博物插图"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @GeekCatX",
+    "sourceUrl": "https://x.com/GeekCatX/status/2046939656244318676",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/case_case112/output.jpg",
+    "imageAlt": "黑丝绒上的食物标本解剖示例图",
+    "prompt": "像拍一件自然博物馆标本那样展示［食物名称］。画面中心是一整颗、一整块或一整枚食物，一半完整，保留外皮、颜色和纹理，另一半沿中轴切至核心，清楚展现［内部组织特征］。让标本悬浮在黑丝绒背景前，单向侧光突出湿润、松散、坚硬或纤维状材质的差异。用暖象牙色短字贴近结构边缘排标注，每处按结构名、已核实的成分或数据、一句通俗功能说明三行组织。左上放主标题「［食物名称］·解剖」和一行短副题，保留安静的黑色空间。",
+    "tips": [
+      "只标五六个重要部位，成分与数字须由可靠资料提供。"
+    ]
+  },
+  {
+    "id": "youmind-37493",
+    "title": "参考照片转三维小鸭吉祥物",
+    "category": "卡通IP",
+    "subcategory": "卡通IP",
+    "description": "借用参考照的小鸭姿势和轮廓，转成有玩具材质的品牌角色。",
+    "tags": [
+      "小鸭",
+      "三维吉祥物",
+      "角色一致性"
+    ],
+    "source": "YouMind-OpenLab/awesome-gpt-image-2 精选 · ゆきと（CC BY 4.0，中文译编）",
+    "sourceUrl": "https://youmind.com/zh-CN/gpt-image-2-prompts?id=37493",
+    "recommendedSize": "3:4",
+    "imageUrl": "https://cms-assets.youmind.com/media/1794641973372_susyzt_HXBFcWTa8AA2xRS.jpg",
+    "imageAlt": "参考照片转三维小鸭吉祥物示例图",
+    "prompt": "根据上传的［小鸭参考照］制作一只微缩三维吉祥物。保持头与身体的比例、视线方向、嘴形、脚掌位置和原有姿势，下垂或弯折的动作按参考图来。把羽毛表现成短而柔软的蓬松质地，嘴和脚略带柔亮，脸上有自然的轻微笑意。它稳稳站在浅色木地板上，背景是有织物、几何装饰和窗光的现代居家一角，稍虚化以突出轮廓。采用略低机位和明亮的柔棚光，有清楚的接地阴影，无文字或额外角色。",
+    "tips": [
+      "先用一张轮廓清楚的正侧面参考，便于保留你的角色辨识度。"
+    ]
+  },
+  {
+    "id": "youmind-37523",
+    "title": "海边电话亭的三格短篇",
+    "category": "海报与排版",
+    "subcategory": "手绘风格",
+    "description": "用三格固定阅读顺序、旁白与道具，演绎一通打给过去的电话。",
+    "tags": [
+      "三格分镜",
+      "日式漫画",
+      "故事插画"
+    ],
+    "source": "YouMind-OpenLab/awesome-gpt-image-2 精选 · tane@AI（CC BY 4.0，中文译编）",
+    "sourceUrl": "https://youmind.com/zh-CN/gpt-image-2-prompts?id=37523",
+    "recommendedSize": "2:3",
+    "imageUrl": "https://cms-assets.youmind.com/media/1794815782897_ubqq54_HXOpZRsa8AAvkIZ.jpg",
+    "imageAlt": "海边电话亭的三格短篇示例图",
+    "prompt": "画一页 2:3 的日式复古手绘三格漫画，白纸、黑色格线，用米色、灰蓝和褐色配细网点。上方一横格是落日沙滩，旧木电话亭居中，一位穿深色水手服的日本学生背对画面望向海面，气泡写「这里以前有过电话亭吗？」。下方左格是同一人物的侧脸近景，她攥着一枚粉贝壳，眼里带泪，气泡写「记忆会消失吗？」。下方右格切到亭内，黑色拨盘电话置于木架，上方钉一张便签，写「这里可以打电话给过去。每通电话的代价是一段记忆，从你们共同经历的事里取走。」。三格保持夕阳光向与角色细节一致，画面安静，文字清楚。",
+    "tips": [
+      "先核对上方、左下、右下的阅读顺序和便签文字，避免网点覆盖小字。"
+    ]
+  },
+  {
+    "id": "kkkm-gemini-2002055101780009500",
+    "title": "粗羊毛编织标志静物图",
+    "category": "品牌与空间",
+    "subcategory": "品牌 VI",
+    "description": "把品牌标志转为有针脚和纱线纹理的编织实物，适合手作品牌视觉。",
+    "tags": [
+      "羊毛",
+      "手工编织",
+      "标志样机"
+    ],
+    "source": "prompts.kkkm.cn 精选 · TechieSA",
+    "sourceUrl": "https://x.com/TechieBySA/status/2002055101780009380",
+    "recommendedSize": "1:1",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/junxiaopang/all-image-prompts@main/public/images/2025-12-19/2002055101780009500_0.jpg",
+    "imageAlt": "粗羊毛编织标志静物图示例图",
+    "prompt": "以［品牌标志］为轮廓制作一件粗羊毛编织作品。各笔画用单独的厚股辫状羊毛组成，转角处有自然弯折，保留清晰纱线纹理和奶油色锁边针脚。把成品平铺在淡米色羊毛毡上，底部是一张浅橡木手作桌。四周只放几团同色纱线、两根编织针、一小块折好的拼布和一只陶瓷茶杯。运用正上方俯拍和侧窗自然光，阴影柔和，让标志居中且内部留白清楚、不被周边道具遮挡。",
+    "tips": [
+      "上传轮廓简洁的原始标志，优先保留复杂字形的正负空间。"
+    ]
+  },
+  {
+    "id": "youmind-37448",
+    "title": "韩系海边蓝针织写真",
+    "category": "人物写真",
+    "subcategory": "生活写真",
+    "description": "用海边木栈道、浅蓝针织衫和迎风发丝表现清爽的夏日写真。",
+    "tags": [
+      "亚洲人像",
+      "韩国人物",
+      "海边",
+      "夏日写真"
+    ],
+    "source": "YouMind-OpenLab/awesome-gpt-image-2 精选 · 沧瑶（CC BY 4.0，中文本地化）",
+    "sourceUrl": "https://youmind.com/zh-CN/gpt-image-2-prompts?id=37448",
+    "recommendedSize": "9:16",
+    "imageUrl": "https://cms-assets.youmind.com/media/1794383121496_rhihlh_HWxbiuKaMAAdoGj.jpg",
+    "imageAlt": "韩系海边蓝针织写真示例图",
+    "prompt": "在夏日的韩国海岸拍一张 9:16 的竖版生活写真。主角是一位成年韩国女性，穿浅蓝圆领罗纹短袖、白色高腰百褶长裙，戴珍珠耳钉和细银手链。她站在木栈道上，身体与镜头约成 60°，一手轻触肩旁的头发，另一手自然垂下，回头望向镜头并微笑。让海风从左往右带起深栗色长发，保留自然发丝、真实肤质和衣料细纹。人物居中偏左，取头部至大腿的中景，上方留蓝天，右侧是有细小波纹的海面，远处为低矮的深绿针叶林。使用 35–50 毫米等效焦距和平视机位，左前方自然光照亮面庞、肩线和发梢，保留海岸的空间层次与适度景深。",
+    "tips": [
+      "适合用浅蓝与白色搭配，头顶留出蓝天，海风方向和发丝动势要一致。"
+    ]
+  },
+  {
+    "id": "youmind-37533",
+    "title": "韩系落地窗丝缎写真",
+    "category": "人物写真",
+    "subcategory": "时尚写真",
+    "description": "用阴天窗光、冷灰城市背景和珍珠白丝缎呈现清冷的时尚人像。",
+    "tags": [
+      "亚洲人像",
+      "韩国人物",
+      "落地窗",
+      "丝缎"
+    ],
+    "source": "YouMind-OpenLab/awesome-gpt-image-2 精选 · 沧瑶（CC BY 4.0，中文本地化）",
+    "sourceUrl": "https://youmind.com/zh-CN/gpt-image-2-prompts?id=37533",
+    "recommendedSize": "3:4",
+    "imageUrl": "https://cms-assets.youmind.com/media/1794988866813_ju6513_HXTuTKrbcAMtRaR.jpg",
+    "imageAlt": "韩系落地窗丝缎写真示例图",
+    "prompt": "在现代高层公寓的落地窗旁拍一张 3:4 竖版时尚肖像。主角是一位成年韩国女性，深茶色侧分长发自然垂至腰际，穿象牙白垂领丝缎长裙，搭配珍珠耳坠、细银项链和手链。身体向镜头侧转约 30° 至 45°，一手轻搭深灰色横窗框，另一手自然搁在腰侧，视线望向画面左边的窗外。人物位于右侧，采用平视中景，保留双手和长裙至大腿处的垂坠褶皱。阴天柔光由左侧窗户进入，照出发丝、肤质和丝料的珍珠光泽。窗外近处楼栋轮廓清楚，远处天际线淡入灰蓝薄雾。室内保持灰白与奶油白色调，层次由窗框、近楼和远景形成。",
+    "tips": [
+      "窗框只作构图线，避免从头部经过，丝缎细节用侧向漫射光表现。"
+    ]
+  },
+  {
+    "id": "youmind-37685",
+    "title": "日式庭院复古碎花写真",
+    "category": "人物写真",
+    "subcategory": "生活写真",
+    "description": "在枫叶斑驳光下拍摄碎花裙与侧辫，营造昭和年代的胶片人像。",
+    "tags": [
+      "亚洲人像",
+      "日本人物",
+      "昭和复古",
+      "庭院写真"
+    ],
+    "source": "YouMind-OpenLab/awesome-gpt-image-2 精选 · いがぐりメタボ（CC BY 4.0，中文本地化）",
+    "sourceUrl": "https://youmind.com/zh-CN/gpt-image-2-prompts?id=37685",
+    "recommendedSize": "3:4",
+    "imageUrl": "https://cms-assets.youmind.com/media/1795246973067_k56nl4_HXkFikUagAA-Eqk.jpg",
+    "imageAlt": "日式庭院复古碎花写真示例图",
+    "prompt": "拍一张 3:4 竖版写实人像。成年日本女性留一条松松的深色侧辫，身穿米白底、细紫花纹的中长裙。保留圆翻领、短袖和前襟一排小纽扣。她站在葱郁的日式庭院内，微微抬手轻触头顶的绿枫枝，动作温和自然，目光随手势看向叶片。以人物与枝叶相交的位置为画面重心，庭院植被柔和虚化，避免挤满背景。透过树冠的斑驳自然光落在脸、衣袖与发丝上，让暖调和细颗粒表现上世纪七十年代的胶片质感，保留自然肤质与碎花布料的细节。",
+    "tips": [
+      "选有树荫的庭院或公园，脸部保留柔和散射光，亮斑主要落在衣服和枝叶上。"
+    ]
+  },
+  {
+    "id": "youmind-37663",
+    "title": "黑底暖金轮廓光东亚时尚写真",
+    "category": "人物写真",
+    "subcategory": "时尚写真",
+    "description": "以黑色背景衬托芥末黄钩针帽和复古花卉，用金色轮廓光描出发丝。",
+    "tags": [
+      "亚洲人像",
+      "东亚人物",
+      "影棚人像",
+      "轮廓光"
+    ],
+    "source": "YouMind-OpenLab/awesome-gpt-image-2 精选 · Aiza（CC BY 4.0，中文译编）",
+    "sourceUrl": "https://youmind.com/zh-CN/gpt-image-2-prompts?id=37663",
+    "recommendedSize": "9:16",
+    "imageUrl": "https://cms-assets.youmind.com/media/1795161496418_wr5817_HXfDB-uaIAAA_mH.jpg",
+    "imageAlt": "黑底暖金轮廓光东亚时尚写真示例图",
+    "prompt": "拍一张 9:16 的东亚女性上半身时尚肖像，使用纯黑色背景。成年模特留蓬松的波浪黑发，发丝被微风轻轻带起。佩戴芥末黄色钩针渔夫帽，左侧缀一只同色缎面大蝴蝶结，搭配抛光金色双环耳饰。奶油白丝质上衣印有橙金色罂粟和淡蓝色枝叶，泡泡袖及肘，下装用浅黄色高腰款。右手轻触帽檐，目光自然看向镜头，带一点微笑。柔和的棚拍主光准确照亮脸部并在面部对焦，暖金轮廓光只勾亮发丝和肩缘。服饰色彩鲜明，保留钩针针脚、缎面反光与皮肤纹理。",
+    "tips": [
+      "用一盏暖色后侧光勾勒头发，让帽檐下仍保留自然的眼部光线。"
+    ]
+  },
+  {
+    "id": "youmind-37581",
+    "title": "路灯下的手机夜拍",
+    "category": "人物写真",
+    "subcategory": "生活写真",
+    "description": "用暖色路灯、轻微手抖与手机前摄视角，拍出夜晚散步的随手感。",
+    "tags": [
+      "夜拍",
+      "手机自拍",
+      "中国人像",
+      "亚洲人像"
+    ],
+    "source": "YouMind-OpenLab/awesome-gpt-image-2 精选 · 我叫聂磊（CC BY 4.0，中文本地化）",
+    "sourceUrl": "https://youmind.com/zh-CN/gpt-image-2-prompts?id=37581",
+    "recommendedSize": "9:16",
+    "imageUrl": "https://cms-assets.youmind.com/media/1794988853918_bbo8ob_HXYC72WaYAAy80N.jpg",
+    "imageAlt": "路灯下的手机夜拍示例图",
+    "prompt": "拍一张 9:16 的夜间手机前摄自拍。主角是一位在中国城市散步的成年中国女性，有参考图时保留她的五官、发型和肤色。她留着被风吹乱的深棕长发，画着自然淡妆，穿灰色细肩带背心，边走边抬起手机，嘴唇微微嘟起。背景是安静的林荫人行道、路边停放的汽车和空旷的车道。暖色路灯柔和地照亮脸和发丝，保留真实皮肤纹理与光影。采用手持前摄视角，轻微动作模糊、自然的手机高动态范围和少量数字噪点，像散步时随手拍下的生活照片。",
+    "tips": [
+      "有参考图时请先上传中国人物照片，示例图取自原作。"
+    ]
+  },
+  {
+    "id": "youmind-37510",
+    "title": "分开参考脸、服装与姿势的人像",
+    "category": "人物写真",
+    "subcategory": "人像写真",
+    "description": "分别用人脸照、服装图和姿势深度图控制同一人物的连贯写真。",
+    "tags": [
+      "中国人像",
+      "亚洲人像",
+      "多参考图",
+      "人物一致性"
+    ],
+    "source": "YouMind-OpenLab/awesome-gpt-image-2 精选 · Candy（CC BY 4.0，中文本地化）",
+    "sourceUrl": "https://youmind.com/zh-CN/gpt-image-2-prompts?id=37510",
+    "recommendedSize": "2:3",
+    "imageUrl": "https://cms-assets.youmind.com/media/1794728417207_k35343_HXHxYSvXEAAMbgb.jpg",
+    "imageAlt": "分开参考脸、服装与姿势的人像示例图",
+    "prompt": "生成一张 2:3 的单人写实全身照，主角是一位成年中国女性。图 1 只作面部参考，保持五官、肤色、发型和发色一致。图 2 只作服装参考，保持款式、颜色、材质与配饰。图 3 是人体姿势深度图，只用于动作和机位。默认环境为春日下午的中国城市公园，路旁有新叶和长椅，光线柔和，保留手机抓拍感、皮肤纹理与少量胶片颗粒。双手自然，手指完整，单幅输出，无拼图、文字或水印。\n\n生成同组下一张时，保留首张的主体、发型、服装、环境和光线，只按新的深度图调整动作与机位。",
+    "tips": [
+      "按脸、服装、姿势的顺序上传参考图，后续照片可只替换姿势图。"
+    ]
+  },
+  {
+    "id": "youmind-37511",
+    "title": "真人与手绘火柴人互动写真",
+    "category": "人物写真",
+    "subcategory": "时尚写真",
+    "description": "让二维线条小人拽住照片里人物的衣角，用接触点和布料褶皱做出真实互动。",
+    "tags": [
+      "中国人像",
+      "亚洲人像",
+      "影棚",
+      "涂鸦合成"
+    ],
+    "source": "YouMind-OpenLab/awesome-gpt-image-2 精选 · 鱼哥（CC BY 4.0，中文本地化）",
+    "sourceUrl": "https://youmind.com/zh-CN/gpt-image-2-prompts?id=37511",
+    "recommendedSize": "3:4",
+    "imageUrl": "https://cms-assets.youmind.com/media/1794728420538_59xox2_HXImlQFbAAAbrEb.jpg",
+    "imageAlt": "真人与手绘火柴人互动写真示例图",
+    "prompt": "以上传的成年中国人物照片为唯一的人物参考，保留脸型、五官、肤色、发型和原有穿搭。拍一张 3:4 的全身影棚写真，浅灰背景无接缝，地面保留柔和的接触阴影。真人在右侧向前迈步，回头露出好笑或惊讶的神情。左侧画一位黑色马克笔火柴人，弯膝后仰，正试着拽住真人的衣角、袖口或包带。让火柴人的手恰好抓到实物，衣料受力的位置出现合理的拉伸与褶皱。两位主体完整入画。真人用柔光拍摄，保留皮肤、头发和布料纤维，涂鸦用略不规则的平面粗线，可点缀少量动势线或汗滴。面部保持清楚，不加文字、水印或其他角色。",
+    "tips": [
+      "优先上传能看清衣袖、衣摆或手提包的全身照。"
+    ]
+  },
+  {
+    "id": "youmind-37691",
+    "title": "建筑原照与几何重绘对照海报",
+    "category": "海报与排版",
+    "subcategory": "字体排版",
+    "description": "一张真实建筑或街景照，配一张保持同一透视的几何插画。",
+    "tags": [
+      "建筑摄影",
+      "对照排版",
+      "瑞士设计"
+    ],
+    "source": "YouMind-OpenLab/awesome-gpt-image-2 精选 · Taaruk（CC BY 4.0，中文译编）",
+    "sourceUrl": "https://youmind.com/zh-CN/gpt-image-2-prompts?id=37691",
+    "recommendedSize": "2:3",
+    "imageUrl": "https://cms-assets.youmind.com/media/1795678813893_n1lz7m_HXs8od5aEAAG9dq.jpg",
+    "imageAlt": "建筑原照与几何重绘对照海报示例图",
+    "prompt": "把上传的建筑、街景或静物照片做成 2:3 的竖版编辑海报。上半幅保留原照的构图、色彩、主体、机位和透视。下半幅用克制的几何插画重画同一场景，建筑、物件和背景的位置都要与原照对齐。用米色、炭黑、灰蓝和淡棕等低饱和色块压缩细节，轮廓利落，纸张带细颗粒和轻微褪色印刷感。下半幅用细圆弧、点线、对齐导线和小方块标示几何结构，左上加打字机字体的系列编号，底边排三色色样和顺序号。四周留白，版面对齐，保留原照中能辨认场景的关键轮廓。",
+    "tips": [
+      "用透视清楚的照片，重绘区要和原照有一眼可见的对应关系。"
+    ]
+  },
+  {
+    "id": "youmind-37509",
+    "title": "下缘版画与大留白封面",
+    "category": "海报与排版",
+    "subcategory": "出版物",
+    "description": "用下缘版画承载细节，上方留白承载标题，适合书封、刊物与展览手册。",
+    "tags": [
+      "书封",
+      "版画",
+      "水墨"
+    ],
+    "source": "YouMind-OpenLab/awesome-gpt-image-2 精选 · 小小东（CC BY 4.0，中文译编）",
+    "sourceUrl": "https://youmind.com/zh-CN/gpt-image-2-prompts?id=37509",
+    "recommendedSize": "3:4",
+    "imageUrl": "https://cms-assets.youmind.com/media/1794728411531_ddahuv_HXFjEOhbEAElf5o.jpg",
+    "imageAlt": "下缘版画与大留白封面示例图",
+    "prompt": "围绕［主题］做一张竖版封面。画面上方留出一大片清亮的纸白空间，顶边只排一行细而疏朗的系列信息，中央用窄长的细衬线字排［标题］，字距拉开。把主题提炼为一组象征性形态，从底边向上生长。用深线勾画枝脉般的结构，配低位淡彩、微型刻度，以及少量建筑或器物细节，使密度集中在下方和一侧。线条有木刻般的手工毛边与轻微套色错位，淡墨和透明色层叠在干净的纸面上。底色明亮、中间色低饱和，深色只用于骨架与文字，少量点色落在需要停顿的位置。",
+    "tips": [
+      "先写定主题与书名。需要较多文字时，把副标题和出版信息留到封底。"
+    ]
+  },
+  {
+    "id": "youmind-37480",
+    "title": "白色家电纪念展海报",
+    "category": "海报与排版",
+    "subcategory": "活动海报",
+    "description": "用象牙白、浅银灰和一点淡青做家电纪念展视觉，适合单产品活动。",
+    "tags": [
+      "家电",
+      "展览海报",
+      "极简排版"
+    ],
+    "source": "YouMind-OpenLab/awesome-gpt-image-2 精选 · 小小东（CC BY 4.0，中文译编）",
+    "sourceUrl": "https://youmind.com/zh-CN/gpt-image-2-prompts?id=37480",
+    "recommendedSize": "3:4",
+    "imageUrl": "https://cms-assets.youmind.com/media/1794555670463_a61v67_HW7dZv2a8AAYf1_.jpg",
+    "imageAlt": "白色家电纪念展海报示例图",
+    "prompt": "为［白色厨房小家电］的［三十周年纪念展］做一张竖版海报。用象牙白背景铺满版面，纸纹只保留一层极轻的肌理。上半部用竖直、纤细、带书卷气的中文字体居中排主标题，拉开字距。其下另起一行标出［展期］，再用小号字写［场馆］与一条简短说明。下半部中央偏下只放一台白色家电，保留真实外壳材质、边缘和按键；银灰色用来做铭牌和说明，淡青只点在一个小细节上。标题与物件之间留出宽阔空白，让视线先读信息，再落到展品。画面保持高明度、柔和对比与干净的色阶。",
+    "tips": [
+      "把产品外观和展期换成真实信息。要还原型号时请上传产品图。"
+    ]
+  },
+  {
+    "id": "youmind-37536",
+    "title": "屋顶变成宇宙的八格漫画",
+    "category": "海报与排版",
+    "subcategory": "手绘风格",
+    "description": "以低饱和手绘分格讲一个屋顶奇遇，八句短旁白可直接用于出图。",
+    "tags": [
+      "分镜",
+      "极简手绘",
+      "故事插画"
+    ],
+    "source": "YouMind-OpenLab/awesome-gpt-image-2 精选 · シオナイ（CC BY 4.0，中文译编）",
+    "sourceUrl": "https://youmind.com/zh-CN/gpt-image-2-prompts?id=37536",
+    "recommendedSize": "9:16",
+    "imageUrl": "https://cms-assets.youmind.com/media/1794988875256_y9zkcy_HXTUuoMbMAA08K2.jpg",
+    "imageAlt": "屋顶变成宇宙的八格漫画示例图",
+    "prompt": "画一页竖版八格手绘短篇，屋瓦棕红、天空暗青、格间留奶油色纸边，造型简洁，旁白使用清晰的中文手绘字。第 1 格，男孩抬头看斜靠在画面边缘的梯子，写「总觉得能去到什么地方」。第 2 格，他与黑猫坐在屋顶，看一条鱼游过云间，写「鱼在屋顶上方游过」。第 3 格，瓦片之间出现一个黑洞，两只白眼睛往外看，写「里面有人在看着我」。第 4 格，他在桶旁把钓线探进洞里，写「放下钓线，洞口打开了」。第 5 格，一个顶着冒热气咖啡杯的小人钻出洞口，写「出来的是个杯子人」。第 6 格，两人隔着瓦片对坐，写「你也住在这儿吧」。第 7 格，两人枕着胳膊躺下，一只鸟停在烟囱上，写「他们什么也没做，直到变成星星」。第 8 格，两人并坐看弯月和满天星光，写「到了夜里，屋顶就变成宇宙」。按从上到下的阅读顺序安排分格。",
+    "tips": [
+      "适合先生成分镜，检查人物服装与旁白顺序后再补细节。"
+    ]
+  },
+  {
+    "id": "evolink-portrait-case241",
+    "title": "中国男士商业肖像",
+    "category": "人物写真",
+    "subcategory": "人像写真",
+    "description": "用侧上方主光刻画成年中国男性的自然轮廓，适合职业头像和个人品牌。",
+    "tags": [
+      "中国人像",
+      "亚洲人像",
+      "男士写真",
+      "商业人像"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @liyue_ai",
+    "sourceUrl": "https://x.com/liyue_ai/status/2057382771035898059",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@e2a269ad1a055a0b4f6c1e170341c6c1aba30faa/images/portrait_case241/output.jpg",
+    "imageAlt": "中国男士商业肖像示例图",
+    "prompt": "制作一张有电影布光质感的高端男性商业人像。无参考图时，画面主体为一位成年中国男性，发型清爽、肩颈舒展、表情冷静自然。有参考照时，以照片为准保留中国人物的眉眼、脸型、肤色、发型和年龄感。构图为胸部以上，身体微微侧转，眼睛望向镜头。深灰背景保持简洁，用侧上方主光描出眉骨、鼻梁和下颌线，补一层很轻的轮廓光分离背景。衣服选合身的深色外套或细针织，肤色自然，保留皮肤细节，避免磨皮、用力摆拍和夸张表情。无文字和水印。",
+    "tips": [
+      "有本人照片时，先上传一张正面或微侧脸清晰的照片。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case369",
+    "title": "家具三视图与材质图册",
+    "category": "商品与电商",
+    "subcategory": "电商详情",
+    "description": "把家具的俯视、侧视和正视与材料小样放在一页，适合商品页和选品图册。",
+    "tags": [
+      "家具",
+      "材质",
+      "商品详情"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @iamaiistudio",
+    "sourceUrl": "https://x.com/iamaiistudio/status/2064499654725902349",
+    "recommendedSize": "3:2 / 4:3",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/poster_case369/output.jpg",
+    "imageAlt": "家具三视图与材质图册示例图",
+    "prompt": "为［餐桌］做一页 3:2 或 4:3 横版渲染图册，背景为浅灰或白色。左侧依次排俯视、侧视与正视三图，正交角度和比例统一。俯视展示台面轮廓与边缘，侧视展示桌腿和台面厚度，正视展示桌宽对称关系。三图使用同方向柔光，留有轻淡的落地阴影。右侧按「台面、桌腿、骨架」排列材料小样，分别展示清晰木纹、抛光橡木或金属、哑黑钢材的近景纹理，用无衬线中文短标签配对。两栏用细线或极浅底色分开，背景与辅助线保持灰阶，材料保留真实色泽。",
+    "tips": [
+      "有家具照片时先上传多角度图。材质标签以实际产品为准。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case376",
+    "title": "咬开甜点的剖层广告",
+    "category": "摄影与写实",
+    "subcategory": "美食摄影",
+    "description": "从咬口表现甜点的奶油、夹心与蛋糕层，适合新品或菜单主图。",
+    "tags": [
+      "甜点广告",
+      "食物特写",
+      "餐饮"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @iamaiistudio",
+    "sourceUrl": "https://x.com/iamaiistudio/status/2064424485328204244",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/poster_case376/output.jpg",
+    "imageAlt": "咬开甜点的剖层广告示例图",
+    "prompt": "拍一张［品牌甜点］的竖版餐饮广告，主体放在浅色盘子上，从侧前方靠近拍摄。甜点留一处不规则咬口，清楚露出蛋糕胚、夹心和奶油的分层，边缘有细碎屑，盘边摆使用过的刀叉。餐厅背景柔和虚化，侧面暖光照亮切口与表面光泽，保留湿润夹心和松软蛋糕的质地。让甜点占据画面重心，上方少量留白放白色品牌标志和一句短文案；只使用提供的文案与标志。避免过多道具或挡住咬口的装饰。",
+    "tips": [
+      "用一张切面参考图明确层次和配料顺序，便于控制生成结果。"
+    ]
+  },
+  {
+    "id": "evolink-ecommerce-case171",
+    "title": "跑鞋微缩运动场广告",
+    "category": "商品与电商",
+    "subcategory": "商品广告",
+    "description": "把跑鞋置于迷你跑道和计时图形中，适合运动产品的社媒广告。",
+    "tags": [
+      "跑鞋",
+      "三维广告",
+      "新品主图"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @AIwithAliya",
+    "sourceUrl": "https://x.com/AIwithAliya/status/2064034557352202253",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/ecommerce_case171/output.jpg",
+    "imageAlt": "跑鞋微缩运动场广告示例图",
+    "prompt": "以［跑鞋］为核心制作一张居中的商业三维广告。保持鞋面、鞋底、鞋带、配色和品牌标识准确，把鞋放大悬在迷你跑道中央。周围安排速度轨迹、微缩看台、计时表图形、云朵和几个简洁的运动吉祥物，使小道具形成环绕动势，同时留足鞋身轮廓。用从鞋取样的柔橙、白与灰为主色，材质有柔和光泽，悬浮平台有清晰阴影。把一行粗体短标题放入画面构图，以大字和较小道具形成比例反差。整体有收藏玩具般的体积感，适合社媒推广。",
+    "tips": [
+      "优先上传无透视畸变的产品侧前方照片。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case359",
+    "title": "融化时钟式艺术史时间线",
+    "category": "海报与排版",
+    "subcategory": "手绘风格",
+    "description": "用融化时钟串联年代，适合用图解呈现艺术运动与重要节点。",
+    "tags": [
+      "时间轴",
+      "艺术史",
+      "超现实主义"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @92digitalartArt",
+    "sourceUrl": "https://x.com/92digitalartArt/status/2064012013357928462",
+    "recommendedSize": "16:9",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/poster_case359/output.jpg",
+    "imageAlt": "融化时钟式艺术史时间线示例图",
+    "prompt": "制作一张 16:9 的「超现实主义」艺术史时间线，副标题为「潜意识的时间轴」。画面是一片暖色暮光下的梦境沙漠。一只拉长融化的时钟从左上蜿蜒到右下，作为贯穿画面的路径。沿路径逐点标出 1917、1924、1929、1936、20 世纪 40 年代和 60 年代，分别用眼睛、蛋、电话、鸟笼、人脸、蜡烛等小意象区别。远处地平线轻微弯曲，悬门、抽屉和拉长的影子错落分布。围绕路径排「起源」「宣言」「代表艺术家」「梦的逻辑」「代表作品」「影响」六块简洁展览标签，使用提供的短文字。配色从沙米、淡金过渡到褪蓝和暗紫。避免仿制现成画作。",
+    "tips": [
+      "年代与史实建议用核对过的文字替换，生成后检查时间线顺序。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case336",
+    "title": "浮台等距地标微缩模型",
+    "category": "品牌与空间",
+    "subcategory": "建筑空间",
+    "description": "在独立浮台上还原单体地标及周边地貌，适合建筑、展览和文旅概念图。",
+    "tags": [
+      "微缩模型",
+      "地标",
+      "等距视角"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @iamaiistudio",
+    "sourceUrl": "https://x.com/iamaiistudio/status/2063020385420161405",
+    "recommendedSize": "1:1",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/poster_case336/output.jpg",
+    "imageAlt": "浮台等距地标微缩模型示例图",
+    "prompt": "把［地标名称］制作成一座等距视角的微缩建筑模型，完整摆放在一块小型悬浮平台上。保持建筑的真实结构、层数、比例和可辨认的立面特征。周围加入来自［所在城市］的地貌、道路、绿植和少量邻近建筑，以简洁的缩尺关系组织。石材、混凝土、金属和玻璃分别呈现真实反射与纹理，颜色以原建筑的低饱和色为主。米白影棚背景，柔和自然光，平台下有使悬浮高度可读的阴影。画面无人物、文字或额外装饰。",
+    "tips": [
+      "建筑比例重要时请先上传单体照片，避免将旁边的建筑误当作主体。"
+    ]
+  },
+  {
+    "id": "evolink-poster-case338",
+    "title": "粉彩纸拼贴城市旅行海报",
+    "category": "海报与排版",
+    "subcategory": "插画艺术",
+    "description": "用粉彩剪纸和一个醒目的地标表现城市，适合文旅封面与明信片。",
+    "tags": [
+      "文旅",
+      "纸拼贴",
+      "城市海报"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @Ciri_ai",
+    "sourceUrl": "https://x.com/Ciri_ai/status/2062906835460641113",
+    "recommendedSize": "16:9",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/poster_case338/output.jpg",
+    "imageAlt": "粉彩纸拼贴城市旅行海报示例图",
+    "prompt": "为［城市］做一张宽幅粉彩纸拼贴旅行海报。以［代表性地标］作为画面锚点，保留它容易识别的剪影与结构，让它从低矮、简化的街景中清楚露出。地标周围用河岸、树丛、远山或地方建筑组织三四层平面剪纸，建筑以柔和几何块面画出。使用淡粉、象牙白、灰蓝和少量贴合当地季节的主题色。保留纸纹、纸片切边和叠放时的微小阴影。让大片天空留白，左侧用纤细的统一字体排［城市名］和一行副标题。整体清亮、疏朗；画面不加广告招牌、标志或水印。",
+    "tips": [
+      "用一个城市地标和一到两个环境细节即可，先定地标再选季节。"
+    ]
+  },
+  {
+    "id": "evolink-ui-case171",
+    "title": "香水三调与瓶身解构广告",
+    "category": "商品与电商",
+    "subcategory": "商品广告",
+    "description": "以香水瓶为中心，把香调、瓶身细节和使用场景整合成一张电商图。",
+    "tags": [
+      "香水",
+      "香调金字塔",
+      "商业排版"
+    ],
+    "source": "GPT-Image-2 案例观摩馆 / EvoLinkAI · @iamrealsnow",
+    "sourceUrl": "https://x.com/iamrealsnow/status/2062888729023557979",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/EvoLinkAI/awesome-gpt-image-2-API-and-Prompts@main/images/ui_case171/output.jpg",
+    "imageAlt": "香水三调与瓶身解构广告示例图",
+    "prompt": "做一张 4:5 的黑金香水广告信息图，以［品牌名］的水晶玻璃香水瓶居中。用影棚侧光勾出透明瓶底、切面和金色瓶盖，瓶周围安排少量随光移动的花瓣与金色液滴。两侧对称留出版面。左侧排「前调／中调／尾调」三层香调表，并配对应的植物小图；右侧用细引线标示喷头、瓶盖和玻璃细节，下方配「适合场合」和「使用方法」的简洁图标。金箔色标题对齐，深色留白隔开各组信息。持香时间、配料与认证只采用提供的文字，未提供的栏目省略。",
+    "tips": [
+      "先填入真实香调与瓶身材质。上传瓶身参考图可保留包装识别。"
+    ]
+  },
+  {
+    "id": "kkkm-gemini-2021941268545515698",
+    "title": "上海外滩收藏邮票",
+    "category": "海报与排版",
+    "subcategory": "旅行城市",
+    "description": "以外滩与浦东对望的暮色构成上海邮票，适合文旅物料与纪念品。",
+    "tags": [
+      "邮票",
+      "上海",
+      "工笔插画"
+    ],
+    "source": "prompts.kkkm.cn 精选 · @VigoCreativeAI",
+    "sourceUrl": "https://x.com/VigoCreativeAI/status/2021941268545515698",
+    "recommendedSize": "16:9",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/junxiaopang/all-image-prompts@main/public/images/2026-02-12/2021941268545515698_0.jpg",
+    "imageAlt": "上海外滩收藏邮票示例图",
+    "prompt": "设计一张 16:9 横版上海城市收藏邮票，用略微泛黄的纹理纸做底，四周留白色齿孔边框，内框加细密的印刷花纹。主景为黄昏时的黄浦江。米金色外滩建筑沿江排开，一艘摆渡船在蓝色水面拖出长长的波纹，浦东天际线与东方明珠在对岸逐渐点亮。前景是摆着拿铁和生煎包的铁艺桌，以及一位穿旗袍、撑着墨荷油纸伞的中国姑娘的背影。边角有一辆暖灯亮起的草绿色电车。右上排面值「021」和印有东方明珠线描的深红邮戳，底部排「上海 SHANGHAI」。用宋体和衬线体，整体参考 1980 至 1990 年代中国邮票的工笔插画和油墨质感。",
+    "tips": [
+      "改成其他城市时，一起更换邮戳、地标、地方小吃和主色。"
+    ]
+  },
+  {
+    "id": "kkkm-gemini-2021994126984589396",
+    "title": "霓虹透视电吉他部件图",
+    "category": "图表与信息图",
+    "subcategory": "技术拆解",
+    "description": "用半透明外壳与发光线框标注部件，适合器材结构示意和教学图。",
+    "tags": [
+      "电吉他",
+      "结构示意",
+      "霓虹"
+    ],
+    "source": "prompts.kkkm.cn 精选 · @AllaAisling",
+    "sourceUrl": "https://x.com/AllaAisling/status/2021994126984589396",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/junxiaopang/all-image-prompts@main/public/images/2026-02-12/2021994126984589396_0.jpg",
+    "imageAlt": "霓虹透视电吉他部件图示例图",
+    "prompt": "在纯黑背景上画一张［电吉他］的霓虹透视剖视图，镜头从琴体正前方稍微偏转，完整保留琴颈和琴身形状。外壳半透明，内部结构以清晰的［青蓝］发光线框表示，较亮边缘突出琴弦、拾音器、琴桥和电路腔的位置。将中文部件标签放在主体外，用细引线指向对应位置，减少交叉。材质保留实物的金属、木材和透视边界，光晕集中在主要轮廓，黑背景保持干净。画面有科幻扫描仪质感，细节锐利。",
+    "tips": [
+      "结构知识以真实参考为准，尤其检查引线是否指向正确部件。"
+    ]
+  },
+  {
+    "id": "kkkm-gemini-2022178815955636413",
+    "title": "阶梯微缩场景演变图",
+    "category": "图表与信息图",
+    "subcategory": "地图时间线",
+    "description": "把不同时期的建筑、工具和环境放进阶梯底座，便于横向对照。",
+    "tags": [
+      "演变史",
+      "等距模型",
+      "时间线"
+    ],
+    "source": "prompts.kkkm.cn 精选 · @aleenaamiir",
+    "sourceUrl": "https://x.com/aleenaamiir/status/2022178815955636413",
+    "recommendedSize": "16:9",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/junxiaopang/all-image-prompts@main/public/images/2026-02-13/2022178815955636413_0.jpg",
+    "imageAlt": "阶梯微缩场景演变图示例图",
+    "prompt": "制作一张关于［主题］从［起始年代］到［现代］的 16:9 等距微缩演变图，用 45° 俯视和水平递增的台阶底座让时期顺序易于辨认。每级台阶呈现该时期的代表性物件、工具、环境与技术，配少量正在使用它们的比例小人，把人物简化成动作和轮廓。用细箭头或分隔线连接台阶。统一真实材质、柔和阴影和中性的平均光照，背景为［纯色］。版面顶部居中排［主题］，下一行写「从［起始年代］到［现代］」，底部加一条细小的时间指示。文字根据底色保持可读对比。",
+    "tips": [
+      "先给每个时期指定一件辨识度高的物件，再决定底座层数。"
+    ]
+  },
+  {
+    "id": "kkkm-gemini-2022353962385744076",
+    "title": "从平面图立起的建筑剖模",
+    "category": "品牌与空间",
+    "subcategory": "建筑空间",
+    "description": "让施工图上的墙线逐段升起，立体展示房间、动线和上下层关系。",
+    "tags": [
+      "建筑剖面",
+      "户型图",
+      "空间展示"
+    ],
+    "source": "prompts.kkkm.cn 精选 · @AllaAisling",
+    "sourceUrl": "https://x.com/AllaAisling/status/2022353962385744076",
+    "recommendedSize": "4:5",
+    "imageUrl": "https://cdn.jsdmirror.com/gh/junxiaopang/all-image-prompts@main/public/images/2026-02-13/2022353962385744076_0.jpg",
+    "imageAlt": "从平面图立起的建筑剖模示例图",
+    "prompt": "一张［庭院住宅］的建筑平面图铺在绘图桌上，纸上的线条逐段升起，变为能住人的微缩建筑。保留半边二维墙线，另一边立起隔墙、门洞、楼梯和家具。把三个房间分别做成［有沙发的起居室］、［带天井的过渡区］与［从窗边得到侧光的工作间］。平面上的视线标记变成空间中能透视过去的走廊和窗口。局部切开楼板，让上下层关系清楚可见。用极轻的半透明轨迹表现人的动线，剖面处以细线表示通风、水管与电气走向。图纸边缘留尺、铅笔与描图纸，暖色工作室光线照在模型和纸面上。",
+    "tips": [
+      "有原始平面图时请上传，指定需要剖开的楼层与关键房间。"
+    ]
+  },
+  {
     "id": "youmind-37451",
     "title": "昭和复古人像",
     "category": "人物写真",
