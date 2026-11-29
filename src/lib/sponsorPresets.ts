@@ -16,6 +16,7 @@ export function mergeSponsorPresets(deployed: ImportedProviderSettings | null, c
       const updateModels = existing && profile.id === 'sheapi' && existing.apiMode === 'images' && [
         'gpt-image-2, gpt-image-2.5-sunburst, gpt-image-2.5-flare',
         'gpt-image-2, gpt-image-2.5-sunburst, gpt-image-2.5-flare, gpt-image-2.6, gpt-image-2.6-flare',
+        'gpt-image-2.6, gpt-image-2.6-flare, gpt-image-2.5-sunburst, gpt-image-2.5-flare, gpt-image-2',
       ].includes(existing.model)
       const model = updateModels ? profile.model : existing?.model ?? profile.model
       const imageGenerationModel = updateModels && existing?.imageGenerationModel === 'gpt-image-2.5-sunburst'

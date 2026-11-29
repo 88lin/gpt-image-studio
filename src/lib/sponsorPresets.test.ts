@@ -9,7 +9,7 @@ describe('JSON sponsor presets', () => {
     expect(imported.profiles.map((profile) => profile.id)).toEqual(['default-openai', 'sheapi'])
     expect(imported.profiles.find((profile) => profile.id === 'sheapi')).toMatchObject({
       baseUrl: 'https://www.sheapi.top/v1', apiKey: '',
-      model: 'gpt-image-2.6, gpt-image-2.6-flare, gpt-image-2.5-sunburst, gpt-image-2.5-flare, gpt-image-2',
+      model: 'gpt-image-2.6, gpt-image-2.6-sunburst, gpt-image-2.6-flare, gpt-image-2.5-sunburst, gpt-image-2.5-flare, gpt-image-2',
       imageGenerationModel: 'gpt-image-2.6',
       codexCli: false, streamImages: false, apiProxy: false,
     })
@@ -33,6 +33,8 @@ describe('JSON sponsor presets', () => {
     ['https://cf.sheapi.cc/v1', 'gpt-image-2,gpt-image-2.5-sunburst,gpt-image-2.5-flare'],
     ['https://www.sheapi.top/v1', 'gpt-image-2,gpt-image-2.5-sunburst,gpt-image-2.5-flare,gpt-image-2.6,gpt-image-2.6-flare'],
     ['https://cf.sheapi.cc/v1', 'gpt-image-2,gpt-image-2.5-sunburst,gpt-image-2.5-flare,gpt-image-2.6,gpt-image-2.6-flare'],
+    ['https://www.sheapi.top/v1', 'gpt-image-2.6,gpt-image-2.6-flare,gpt-image-2.5-sunburst,gpt-image-2.5-flare,gpt-image-2'],
+    ['https://cf.sheapi.cc/v1', 'gpt-image-2.6,gpt-image-2.6-flare,gpt-image-2.5-sunburst,gpt-image-2.5-flare,gpt-image-2'],
   ])('updates the shipped SheApi model list while preserving saved settings across reloads for %s: %s', (baseUrl, model) => {
     const current = normalizeSettings({
       profiles: [createDefaultOpenAIProfile({
@@ -49,7 +51,7 @@ describe('JSON sponsor presets', () => {
       expect(result.settings.profiles.find((profile) => profile.id === 'sheapi')).toEqual({
         ...current.profiles[0],
         description: expect.any(String),
-        model: 'gpt-image-2.6, gpt-image-2.6-flare, gpt-image-2.5-sunburst, gpt-image-2.5-flare, gpt-image-2',
+        model: 'gpt-image-2.6, gpt-image-2.6-sunburst, gpt-image-2.6-flare, gpt-image-2.5-sunburst, gpt-image-2.5-flare, gpt-image-2',
         imageGenerationModel: 'gpt-image-2.6',
       })
       expect(result.settings).toMatchObject({ activeProfileId: 'sheapi', agentImageProfileId: 'sheapi' })

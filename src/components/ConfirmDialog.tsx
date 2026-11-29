@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useStore } from '../store'
-import { useCloseOnEscape } from '../hooks/useCloseOnEscape'
-import { usePreventBackgroundScroll } from '../hooks/usePreventBackgroundScroll'
+import { useDialogLayer } from '../hooks/useDialogLayer'
 import { Checkbox } from './Checkbox'
 import { CopyIcon } from './icons'
 
@@ -59,7 +59,6 @@ export default function ConfirmDialog() {
   const confirmButtonRef = useRef<HTMLButtonElement>(null)
   const [checkboxChecked, setCheckboxChecked] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const panelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const delay = confirmDialog?.minConfirmDelayMs ?? 0
@@ -98,9 +97,7 @@ export default function ConfirmDialog() {
     handleClose()
   }
 
-  useCloseOnEscape(Boolean(confirmDialog) && canConfirm, handleClose)
-  usePreventBackgroundScroll(Boolean(confirmDialog), panelRef)
-
+  const layer = useDialogLayer(handleClose, 'confirm-dialogs', Boolean(confirmDialog))
   if (!confirmDialog) return null
   const isDestructive = confirmDialog.title.includes('删除') || confirmDialog.title.includes('清空')
   const confirmTone = confirmDialog.tone ?? (isDestructive ? 'danger' : undefined)
@@ -109,10 +106,10 @@ export default function ConfirmDialog() {
   const cancelText = confirmDialog.cancelText ?? '取消'
   const customButtons = confirmDialog.buttons?.filter((button) => button.label.trim()) ?? []
 
-  return (
+  return createPortal(
     <div
       data-no-drag-select
-      className="fixed inset-0 z-[110] flex items-center justify-center p-4"
+      className="fixed inset-0 flex items-center justify-center p-4"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
@@ -120,7 +117,6 @@ export default function ConfirmDialog() {
     >
       <div className="absolute inset-0 bg-black/20 dark:bg-black/40 backdrop-blur-md animate-overlay-in" />
       <div
-        ref={panelRef}
         className={`relative bg-white/90 dark:bg-gray-900/90 backdrop-blur-xl border border-white/50 dark:border-white/[0.08] rounded-3xl shadow-[0_8px_40px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_40px_rgb(0,0,0,0.4)] ${confirmDialog.content ? 'max-w-md' : 'max-w-sm'} w-full max-h-full flex flex-col p-6 z-10 ring-1 ring-black/5 dark:ring-white/10 animate-confirm-in`}
         onClick={(e) => e.stopPropagation()}
       >
@@ -213,6 +209,7 @@ export default function ConfirmDialog() {
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    layer,
   )
 }

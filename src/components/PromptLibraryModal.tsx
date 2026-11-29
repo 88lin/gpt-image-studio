@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   BUILT_IN_PROMPT_TEMPLATES,
@@ -12,8 +12,7 @@ import {
 } from '../lib/promptTemplates'
 import { copyTextToClipboard, getClipboardFailureMessage } from '../lib/clipboard'
 import { useStore } from '../store'
-import { useCloseOnEscape } from '../hooks/useCloseOnEscape'
-import { usePreventBackgroundScroll } from '../hooks/usePreventBackgroundScroll'
+import { useDialogLayer } from '../hooks/useDialogLayer'
 import { CloseIcon, CopyIcon } from './icons'
 import { PromptTemplateImage } from './PromptTemplateImage'
 
@@ -266,7 +265,6 @@ export default function PromptLibraryModal() {
   const showToast = useStore((s) => s.showToast)
   const setConfirmDialog = useStore((s) => s.setConfirmDialog)
 
-  const panelRef = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<CategoryFilter>(ALL_CATEGORY)
   const [subcategory, setSubcategory] = useState<SubcategoryFilter>(ALL_SUBCATEGORY)
@@ -283,11 +281,11 @@ export default function PromptLibraryModal() {
   const closeZoomImage = () => setZoomImage(null)
   const closeMobileDetail = () => setMobileDetailId(null)
 
-  useCloseOnEscape(showPromptLibrary, close)
-  useCloseOnEscape(Boolean(zoomImage), closeZoomImage)
-  useCloseOnEscape(Boolean(mobileDetailId), closeMobileDetail)
-  usePreventBackgroundScroll(showPromptLibrary, panelRef)
-  usePreventBackgroundScroll(Boolean(zoomImage))
+  const layer = useDialogLayer(() => {
+    if (zoomImage) closeZoomImage()
+    else if (isMobile && mobileDetailId) closeMobileDetail()
+    else close()
+  }, 'app-dialogs', showPromptLibrary)
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 1024)
@@ -392,12 +390,14 @@ export default function PromptLibraryModal() {
   return createPortal(
     <div
       data-no-drag-select
-      className="fixed inset-0 z-[95] bg-[#f8faf5] dark:bg-zinc-950"
+      role="dialog"
+      aria-modal="true"
+      aria-label="提示词模板库"
+      className="fixed inset-0 bg-[#f8faf5] dark:bg-zinc-950"
       style={{ paddingTop: 'var(--safe-area-top)' }}
       onClick={close}
     >
       <div
-        ref={panelRef}
         className="relative flex h-full w-full flex-col overflow-hidden bg-[#f8faf5] animate-template-library-in dark:bg-zinc-950"
         onClick={(event) => event.stopPropagation()}
       >
@@ -744,6 +744,6 @@ export default function PromptLibraryModal() {
         </div>
       )}
     </div>,
-    document.body,
+    layer,
   )
 }

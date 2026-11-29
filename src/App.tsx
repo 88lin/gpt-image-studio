@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { invoke } from '@tauri-apps/api/core'
 import type { SkillInfo } from './types'
 import { initStore, useStore } from './store'
@@ -262,13 +263,15 @@ export default function App() {
       <AnnouncementModal ready={startupImportDone} />
       <FavoriteCollectionPickerModal />
       <ManageCollectionsModal />
-      <Toast />
-      <DbBlockedNotice />
       <MaskEditorModal key={`mask-${privacyModeEpoch}`} />
       <SketchBoardModal key={`sketch-${privacyModeEpoch}`} />
       <ImageContextMenu key={`menu-${privacyModeEpoch}`} />
       <PromptLibraryModal key={`templates-${privacyModeEpoch}`} />
-      {TITLEBAR_HEIGHT > 0 && <TitleBar />}
+      {createPortal(<>
+        <Toast />
+        <DbBlockedNotice />
+        {TITLEBAR_HEIGHT > 0 && <TitleBar />}
+      </>, document.body)}
     </>
   )
 }
