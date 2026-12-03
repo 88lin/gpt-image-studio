@@ -139,11 +139,18 @@ describe('MarkdownRenderer 安全性', () => {
 })
 
 describe('MarkdownRenderer 回退到 react-markdown', () => {
-  it('不渲染原始 HTML，危险链接被替换', async () => {
+  it('不渲染原始 HTML，危险链接被替换', async ({ onTestFinished }) => {
+    const loadError = new Error('streamdown 不可用')
+    const logError = vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+    onTestFinished(() => {
+      logError.mockRestore()
+      vi.doUnmock('streamdown')
+    })
+
     // 让 streamdown 加载失败，走旧浏览器使用的 react-markdown 路径
     vi.resetModules()
     vi.doMock('streamdown', () => {
-      throw new Error('streamdown 不可用')
+      throw loadError
     })
     const { default: LegacyRenderer } = await import('./MarkdownRenderer')
     const el = await render(MALICIOUS_MARKDOWN, LegacyRenderer, '.markdown-renderer p')
@@ -152,6 +159,6 @@ describe('MarkdownRenderer 回退到 react-markdown', () => {
     expect(el.querySelector('img[src="x"]')).toBeNull()
     expect(el.querySelector('#root')).toBeNull()
     expect(el.querySelector('a[href="https://example.com"]')).not.toBeNull()
-    vi.doUnmock('streamdown')
+    expect(logError).toHaveBeenCalledExactlyOnceWith('Streamdown failed to load:', expect.objectContaining({ cause: loadError }))
   })
 })
