@@ -3,9 +3,8 @@ import {
   NATIVE_IMAGE_PROVIDERS,
   normalizeApiProfile,
   createDefaultOpenAIProfile,
-  getActiveApiProfile,
-  normalizeSettings,
-} from './apiProfiles'
+} from '../providers/profileConfig'
+import { getActiveApiProfile, normalizeSettings } from '../store/settingsSchema'
 import { prepareSettingsForCommit } from './settingsActions'
 
 afterEach(() => {

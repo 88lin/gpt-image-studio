@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { getActiveApiProfile, normalizeCustomProviderDefinition } from './apiProfiles'
-import { fetchProviderModels } from './providerModels'
+import { getActiveApiProfile } from '../store/settingsSchema'
+import { normalizeCustomProviderDefinition } from '../providers/customProviderSchema'
+import { fetchProviderModels } from '../providers/registry'
 
 const profile = { ...getActiveApiProfile({}), baseUrl: 'https://example.com', apiKey: 'example' }
 const signal = new AbortController().signal
@@ -9,6 +10,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 it.each([
   ['openai', '/v1/models'],
+  ['new-api', '/v1/models'],
   ['sb2api-async', '/v1/models'],
   ['bytedance', '/v3/models'],
   ['xai', '/v1/image-generation-models'],

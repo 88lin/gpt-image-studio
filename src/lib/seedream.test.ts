@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PARAMS, type CustomProviderDefinition } from '../types'
-import { callImageApi } from './api'
-import { createDefaultOpenAIProfile, DEFAULT_SETTINGS, getActiveApiProfile, normalizeSettings, switchApiProfileProvider } from './apiProfiles'
-import { getImageModelFamily } from './imageModels'
-import { getImageModelOptions, getSeedreamSize } from './imageModelParams'
-import { normalizeParamsForSettings } from './paramCompatibility'
+import { callImageApi } from '../providers/registry'
+import { createDefaultOpenAIProfile, switchApiProfileProvider } from '../providers/profileConfig'
+import { DEFAULT_SETTINGS, getActiveApiProfile, normalizeSettings } from '../store/settingsSchema'
+import { getImageModelFamily, getImageModelOptions, getSeedreamSize, normalizeParamsForSettings } from '../domain/image'
 import { prepareSettingsForCommit } from './settingsActions'
 import { normalizeSeedreamImageSize, getSeedreamRatioSize } from './size'
 
@@ -123,7 +122,7 @@ describe('Seedream 5.5', () => {
     const settings = normalizeSettings({ profiles: [profile], activeProfileId: profile.id })
     const params = normalizeParamsForSettings({ ...DEFAULT_PARAMS, size, aspect_ratio: 'custom', resolution: '4K' }, settings)
     expect(params).toMatchObject({ size, aspect_ratio: 'custom', resolution: undefined })
-    expect(getSeedreamSize(profile, params)).toBe(size)
+    expect(getSeedreamSize(params)).toBe(size)
   })
 
   it.each(['1x1', '1x100000', '100000x1', '10000x10000', '100x100', '999999999999x999999999999'])('normalizes out-of-range custom dimensions %s', (size) => {
@@ -175,7 +174,7 @@ describe('Seedream 5.5', () => {
     const options = getImageModelOptions(profile)
     for (const resolution of options.resolutions) {
       for (const aspect_ratio of options.ratios) {
-        const size = getSeedreamSize(profile, { ...DEFAULT_PARAMS, resolution, aspect_ratio })
+        const size = getSeedreamSize({ ...DEFAULT_PARAMS, resolution, aspect_ratio })
         if (aspect_ratio === 'auto') {
           expect(size).toBe(resolution)
           continue
@@ -201,13 +200,15 @@ describe('Seedream 5.5', () => {
     expect(getSeedreamRatioSize('2K', ratio)).toBe('2730x1536')
   })
 
-  it.each(['bytedance', 'openai'])('sends only supported fields with %s for generation and reference editing', async (provider) => {
+  it.each(['bytedance', 'openai', 'new-api'])('sends only supported fields with %s for generation and reference editing', async (provider) => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ data: [{ b64_json: 'aW1hZ2U=' }] })))
     const profile = createDefaultOpenAIProfile({ provider, apiKey: 'test-key', baseUrl: provider === 'bytedance' ? 'https://ark.cn-beijing.volces.com/api/v3' : 'https://example.com/v1', model: 'doubao-seedream-5-5-261028', responseFormatB64Json: true })
     const settings = normalizeSettings({ ...DEFAULT_SETTINGS, profiles: [profile], activeProfileId: profile.id })
     for (const inputImageDataUrls of [[], ['data:image/png;base64,aW1hZ2U=']]) {
       await callImageApi({ settings, prompt: '贴纸', params: { ...DEFAULT_PARAMS, n: 4, quality: 'high', moderation: 'low', output_compression: 70, output_format: 'jpeg', background: 'transparent' }, inputImageDataUrls, nativeTransparentBackground: true })
+      expect(fetchMock).toHaveBeenCalledTimes(provider === 'openai' ? 1 : 4)
       const [url, init] = fetchMock.mock.calls[fetchMock.mock.calls.length - 1]
+      fetchMock.mockClear()
       expect(url).toBe(`${profile.baseUrl}/images/generations`)
       expect(JSON.parse(String(init?.body))).toEqual({ model: profile.model, prompt: '贴纸', size: '2K', output_format: 'png', background: 'transparent', watermark: false, response_format: 'b64_json', ...(provider === 'openai' ? { n: 4 } : {}), ...(inputImageDataUrls.length ? { image: inputImageDataUrls } : {}) })
     }

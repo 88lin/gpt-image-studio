@@ -1,0 +1,188 @@
+import type { AgentApiConfigMode, ApiProfile, AppSettings, CustomProviderDefinition, ReferenceImageEditAction, RetryMode } from '../types'
+import { DEFAULT_AGENT_MAX_TOOL_ROUNDS, DEFAULT_ZIP_DOWNLOAD_ROUTES, ZIP_DOWNLOAD_ROUTE_VALUES } from '../types'
+import { isAgentTextModel, supportsResponsesApi } from '../domain/image/modelCatalog'
+import { normalizeBatchPromptConcurrency } from '../lib/batchPrompts'
+import { normalizeStreamPartialImages } from '../lib/defaultApiUrl'
+import { normalizeFontMode } from '../lib/fonts'
+import { isRecord } from '../lib/isRecord'
+import { isPresetConfigOnlyEnabled, isPresetProfile } from '../lib/presetRegistry'
+import { DEFAULT_PRIVACY_MODE_SHORTCUT, normalizeShortcutSetting } from '../lib/keyboardShortcut'
+import {
+  BUILT_IN_PROVIDER_IDS,
+  createDefaultDeploymentProfile,
+  createDefaultOpenAIProfile,
+  getCustomProviderDefinition,
+  isAgentTextApiProfile,
+  normalizeProfileCollection,
+  resolveApiProfileModel,
+  splitModelList,
+} from '../providers/profileConfig'
+
+export { normalizeReasoningEffort, normalizeStreamPartialImages } from '../lib/defaultApiUrl'
+export { getDefaultApiProfileId } from '../providers/profileConfig'
+export { normalizeDeploymentProfileEntries, validateDeploymentProviderIds } from '../providers/providerImport'
+
+export function normalizeAgentMaxToolRounds(value: unknown, fallback: number | undefined = DEFAULT_AGENT_MAX_TOOL_ROUNDS): number {
+  const fallbackValue = fallback ?? DEFAULT_AGENT_MAX_TOOL_ROUNDS
+  const numeric = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(numeric)) return fallbackValue
+  return Math.min(50, Math.max(1, Math.trunc(numeric)))
+}
+
+function normalizeReferenceImageEditAction(value: unknown): ReferenceImageEditAction {
+  return value === 'sketch' || value === 'mask' ? value : 'ask'
+}
+
+function normalizeRetryMode(value: unknown, alwaysShowRetryButton: boolean): RetryMode {
+  if (value === 'overwriteAll') return alwaysShowRetryButton ? value : 'overwriteFailed'
+  return value === 'overwriteFailed' ? value : 'new'
+}
+
+function normalizeZipDownloadRoutes(value: unknown) {
+  if (!Array.isArray(value)) return [...DEFAULT_ZIP_DOWNLOAD_ROUTES]
+  const allowed = new Set<string>(ZIP_DOWNLOAD_ROUTE_VALUES)
+  return value.filter((item): item is typeof ZIP_DOWNLOAD_ROUTE_VALUES[number] => typeof item === 'string' && allowed.has(item))
+}
+
+function normalizeProviderOrder(value: unknown, customProviders: CustomProviderDefinition[]): string[] | undefined {
+  if (!Array.isArray(value)) return undefined
+
+  const providerIds = [...BUILT_IN_PROVIDER_IDS, ...customProviders.map((provider) => provider.id)]
+  const knownIds = new Set(providerIds)
+  const ordered = value
+    .map(String)
+    .map((id) => id === 'grok' && !knownIds.has(id) ? 'xai' : id)
+    .filter((id, idx, list) => knownIds.has(id) && list.indexOf(id) === idx)
+
+  return [...ordered, ...providerIds.filter((id) => !ordered.includes(id))]
+}
+
+function normalizeAgentApiConfigMode(value: unknown): AgentApiConfigMode {
+  return value === 'native' || value === 'hybrid' ? value : 'off'
+}
+
+export function normalizeSettings(input: Partial<AppSettings> | unknown): AppSettings {
+  const record = isRecord(input) ? input : {}
+  const { customProviders, profiles, activeProfileId, providerOrder } = normalizeProfileCollection(record)
+  const active = profiles.find((p) => p.id === activeProfileId) ?? profiles[0]
+  const agentApiConfigMode = normalizeAgentApiConfigMode(record.agentApiConfigMode)
+  const presetOnly = isPresetConfigOnlyEnabled()
+  const textProfiles = profiles.filter((profile) => isAgentTextApiProfile(profile) && (!presetOnly || isPresetProfile(profile.id)))
+  const agentTextProfileId = textProfiles.find((profile) => profile.id === record.agentTextProfileId)?.id
+    ?? textProfiles.find((profile) => profile.id === active.id)?.id ?? textProfiles[0]?.id ?? null
+  const agentImageProfileId = typeof record.agentImageProfileId === 'string' && profiles.some((p) => p.id === record.agentImageProfileId)
+    ? record.agentImageProfileId
+    : active.id
+
+  return {
+    baseUrl: active.baseUrl,
+    apiKey: active.apiKey,
+    model: active.model,
+    timeout: active.timeout,
+    apiMode: active.apiMode,
+    codexCli: active.codexCli,
+    apiProxy: active.apiProxy,
+    streamImages: active.streamImages,
+    streamPartialImages: active.streamPartialImages,
+    customProviders,
+    providerOrder: normalizeProviderOrder(providerOrder, customProviders),
+    clearInputAfterSubmit: typeof record.clearInputAfterSubmit === 'boolean' ? record.clearInputAfterSubmit : false,
+    persistInputOnRestart: typeof record.persistInputOnRestart === 'boolean' ? record.persistInputOnRestart : true,
+    reuseTaskApiProfileTemporarily: typeof record.reuseTaskApiProfileTemporarily === 'boolean' ? record.reuseTaskApiProfileTemporarily : false,
+    alwaysShowRetryButton: typeof record.alwaysShowRetryButton === 'boolean' ? record.alwaysShowRetryButton : false,
+    saveTasksToActiveFavoriteCollection: typeof record.saveTasksToActiveFavoriteCollection === 'boolean' ? record.saveTasksToActiveFavoriteCollection : true,
+    retryMode: normalizeRetryMode(record.retryMode, record.alwaysShowRetryButton === true),
+    allowPromptRewrite: typeof record.allowPromptRewrite === 'boolean' ? record.allowPromptRewrite : false,
+    imagePromptHints: typeof record.imagePromptHints === 'boolean' ? record.imagePromptHints : true,
+    taskCompletionNotification: typeof record.taskCompletionNotification === 'boolean' ? record.taskCompletionNotification : false,
+    autoCheckUpdate: typeof record.autoCheckUpdate === 'boolean' ? record.autoCheckUpdate : true,
+    writeLogFile: typeof record.writeLogFile === 'boolean' ? record.writeLogFile : true,
+    enterSubmit: typeof record.enterSubmit === 'boolean' ? record.enterSubmit : false,
+    privacyModeShortcut: normalizeShortcutSetting(record.privacyModeShortcut, DEFAULT_PRIVACY_MODE_SHORTCUT),
+    colorMode: record.colorMode === 'light' || record.colorMode === 'dark' ? record.colorMode : 'system',
+    uiFont: normalizeFontMode(record.uiFont),
+    uiFontName: typeof record.uiFontName === 'string' ? record.uiFontName.trim() : '',
+    monoFont: normalizeFontMode(record.monoFont),
+    monoFontName: typeof record.monoFontName === 'string' ? record.monoFontName.trim() : '',
+    showBatchPrompt: typeof record.showBatchPrompt === 'boolean' ? record.showBatchPrompt : false,
+    batchPromptEnabled: typeof record.batchPromptEnabled === 'boolean' ? record.batchPromptEnabled : false,
+    batchPromptMode: record.batchPromptMode === 'concurrent' ? 'concurrent' : 'queue',
+    batchPromptConcurrencyLimited: typeof record.batchPromptConcurrencyLimited === 'boolean' ? record.batchPromptConcurrencyLimited : true,
+    batchPromptConcurrency: normalizeBatchPromptConcurrency(record.batchPromptConcurrency),
+    referenceImageEditAction: normalizeReferenceImageEditAction(record.referenceImageEditAction),
+    zipDownloadRoutes: normalizeZipDownloadRoutes(record.zipDownloadRoutes),
+    saveLocationMode: record.saveLocationMode === 'default' ? 'default' : 'ask',
+    agentScrollToBottomAfterSubmit: typeof record.agentScrollToBottomAfterSubmit === 'boolean' ? record.agentScrollToBottomAfterSubmit : true,
+    agentMaxToolRounds: normalizeAgentMaxToolRounds(record.agentMaxToolRounds),
+    agentWebSearch: typeof record.agentWebSearch === 'boolean' ? record.agentWebSearch : false,
+    agentMathFormattingPrompt: typeof record.agentMathFormattingPrompt === 'boolean' ? record.agentMathFormattingPrompt : true,
+    agentApiConfigMode,
+    agentTextProfileId,
+    agentImageProfileId,
+    profiles,
+    activeProfileId,
+  }
+}
+
+function getAgentApiProfile(settings: AppSettings, kind: 'text' | 'image'): ApiProfile | null {
+  const id = settings.agentApiConfigMode === 'off' ? settings.activeProfileId
+    : kind === 'image' && settings.agentApiConfigMode === 'hybrid' ? settings.agentImageProfileId : settings.agentTextProfileId
+  const profile = settings.profiles.find((item) => item.id === id)
+  if (!profile) return null
+  const resolved = resolveApiProfileModel(profile, undefined, getCustomProviderDefinition(settings, profile.provider))
+  if (settings.agentApiConfigMode !== 'off' && (kind === 'text' || settings.agentApiConfigMode === 'native')
+    && isAgentTextApiProfile(profile) && !isAgentTextModel(resolved.model)) {
+    const textModel = splitModelList(profile.model).find(isAgentTextModel)
+    if (textModel) return resolveApiProfileModel(profile, textModel)
+  }
+  return resolved
+}
+
+export function getAgentTextApiProfile(settings: Partial<AppSettings> | unknown): ApiProfile | null {
+  return getAgentApiProfile(normalizeSettings(settings), 'text')
+}
+
+export function getAgentImageApiProfile(settings: Partial<AppSettings> | unknown): ApiProfile | null {
+  return getAgentApiProfile(normalizeSettings(settings), 'image')
+}
+
+export function getActiveApiProfile(settings: Partial<AppSettings> | unknown, normalized = normalizeSettings(settings)): ApiProfile {
+  const record = settings && typeof settings === 'object' ? settings as Record<string, unknown> : {}
+  const profile = normalized.profiles.find((p) => p.id === normalized.activeProfileId) ?? normalized.profiles[0] ?? createDefaultOpenAIProfile()
+  const apiMode = supportsResponsesApi(profile.provider) && (record.apiMode === 'images' || record.apiMode === 'responses')
+    ? record.apiMode
+    : profile.apiMode
+
+  return resolveApiProfileModel({
+    ...profile,
+    baseUrl: typeof record.baseUrl === 'string' ? record.baseUrl : profile.baseUrl,
+    apiKey: typeof record.apiKey === 'string' ? record.apiKey : profile.apiKey,
+    model: typeof record.model === 'string' && record.model.trim() ? record.model : profile.model,
+    timeout: typeof record.timeout === 'number' && Number.isFinite(record.timeout) ? record.timeout : profile.timeout,
+    apiMode,
+    codexCli: typeof record.codexCli === 'boolean' ? record.codexCli : profile.codexCli,
+    apiProxy: typeof record.apiProxy === 'boolean' ? record.apiProxy : profile.apiProxy,
+    streamImages: supportsResponsesApi(profile.provider) && typeof record.streamImages === 'boolean' ? record.streamImages : profile.streamImages,
+    streamPartialImages: normalizeStreamPartialImages(record.streamPartialImages, profile.streamPartialImages),
+  }, undefined, getCustomProviderDefinition(normalized, profile.provider))
+}
+
+export function createSettingsForApiProfile(settings: AppSettings, profile: ApiProfile): AppSettings {
+  const normalized = normalizeSettings(settings)
+  return normalizeSettings({
+    ...normalized,
+    baseUrl: profile.baseUrl,
+    apiKey: profile.apiKey,
+    model: profile.model,
+    timeout: profile.timeout,
+    apiMode: profile.apiMode,
+    codexCli: profile.codexCli,
+    apiProxy: profile.apiProxy,
+    profiles: normalized.profiles.map((item) => item.id === profile.id ? profile : item),
+    activeProfileId: profile.id,
+  })
+}
+
+export const DEFAULT_SETTINGS: AppSettings = normalizeSettings({
+  profiles: [createDefaultDeploymentProfile()],
+})

@@ -1,5 +1,5 @@
 import type { AppSettings } from '../types'
-import { importCustomProviderSettingsFromJson, type ImportedProviderSettings } from './apiProfiles'
+import { importCustomProviderSettingsFromJson, type ImportedProviderSettings } from '../providers/providerImport'
 import sponsorPresetsJson from '../../sponsor-presets.json?raw'
 
 export function mergeSponsorPresets(deployed: ImportedProviderSettings | null, current: AppSettings): ImportedProviderSettings {

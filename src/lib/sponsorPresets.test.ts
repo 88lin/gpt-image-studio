@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { createDefaultOpenAIProfile, getActiveApiProfile, importCustomProviderSettingsFromJson, mergePresetImportedSettings, normalizeSettings } from './apiProfiles'
+import { createDefaultOpenAIProfile } from '../providers/profileConfig'
+import { importCustomProviderSettingsFromJson } from '../providers/providerImport'
+import { mergePresetImportedSettings } from '../providers/presetMerge'
+import { getActiveApiProfile, normalizeSettings } from '../store/settingsSchema'
 import { mergeSponsorPresets } from './sponsorPresets'
 
 describe('JSON sponsor presets', () => {

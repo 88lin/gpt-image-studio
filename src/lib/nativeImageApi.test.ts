@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PARAMS, type ApiProfile, type CustomProviderDefinition } from '../types'
-import { callImageApi } from './api'
-import { createDefaultOpenAIProfile, createSettingsForApiProfile, DEFAULT_SETTINGS, getActiveApiProfile, importCustomProviderSettingsFromJson, normalizeSettings, resolveApiProfileModel, switchApiProfileProvider } from './apiProfiles'
-import { getCustomQueuedImageResult } from './openaiCompatibleImageApi'
-import { OPENAI_IMAGE_TASK_PROVIDER } from './imageProviderMappings'
-import { getImageModelFamily } from './imageModels'
-import { getImageModelOptions } from './imageModelParams'
-import { customProviderSupportsNativeTransparentBackground } from './customProviderCapabilities'
-import { normalizeParamsForSettings } from './paramCompatibility'
-import { prepareSettingsForCommit } from './settingsActions'
+import { callImageApi, pollProviderAsyncJob } from '../providers/registry'
+import { createDefaultOpenAIProfile, resolveApiProfileModel, switchApiProfileProvider } from '../providers/profileConfig'
+import { createSettingsForApiProfile, DEFAULT_SETTINGS, getActiveApiProfile, normalizeSettings } from '../store/settingsSchema'
+import { importCustomProviderSettingsFromJson } from '../providers/presetMerge'
+import {
+  getImageModelFamily, resolveImageSpec, getImageModelOptions, customProviderSupportsNativeTransparentBackground,
+  normalizeParamsForSettings,
+} from '../domain/image'
+import { isProfileApiProxyEligible, prepareSettingsForCommit } from './settingsActions'
 
 const EXAMPLE_PROVIDER: CustomProviderDefinition = {
   id: 'custom-example',
@@ -128,6 +128,27 @@ describe('图像模型配置和参数', () => {
     expect(normalizeParamsForSettings({ ...DEFAULT_PARAMS, quality: 'max', n: 4 }, gpt)).toMatchObject({ quality: 'max', n: 4 })
   })
 
+  it('草稿引用已删除的服务商时禁用代理并保留原服务商 ID', () => {
+    vi.stubEnv('VITE_API_PROXY_AVAILABLE', 'true')
+    vi.stubEnv('VITE_API_PROXY_LOCKED', 'true')
+    const draft = settings({})
+    const profile = { ...draft.profiles[0], provider: 'custom-missing', model: '', apiProxy: true }
+    draft.profiles = [profile]
+    expect(isProfileApiProxyEligible(draft, profile)).toBe(false)
+    expect(prepareSettingsForCommit(draft).profiles[0]).toMatchObject({
+      provider: 'custom-missing', apiProxy: false,
+    })
+  })
+
+  it('生成或恢复任务时拒绝未知服务商', async () => {
+    const config = settings({})
+    config.profiles[0].provider = 'custom-missing'
+    const fetch = vi.spyOn(globalThis, 'fetch')
+    await expect(callImageApi({ settings: config, prompt: '猫', params: DEFAULT_PARAMS, inputImageDataUrls: [] })).rejects.toThrow('找不到服务商')
+    await expect(pollProviderAsyncJob(config, config.profiles[0], { jobId: 'example' }, DEFAULT_PARAMS)).rejects.toThrow('找不到服务商')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it.each(['google', 'xai'])('官方服务商 %s 可以切换、导出和恢复', (provider) => {
     const profile = switchApiProfileProvider(createDefaultOpenAIProfile(), provider)
     const config = prepareSettingsForCommit(settings(profile))
@@ -169,6 +190,60 @@ describe('图像模型配置和参数', () => {
     expect(bodies[2]).toEqual(bodies[3])
     expect(bodies[1]).toMatchObject({ prompt: '猫', resolution: '2K', n: 3 })
     expect(bodies[3]).toMatchObject({ prompt: '猫', quality: 'medium', n: 3 })
+  })
+})
+
+describe('New API 混合模型配置', () => {
+  const model = 'gpt-image-2.6-sunburst, gemini-3.1-flash-image, grok-imagine-image, seedream-5.5'
+  const profile = { provider: 'new-api', model, baseUrl: 'https://example.com/gateway/v1/', responseFormatB64Json: true }
+
+  it.each([true, false])('Gemini 使用原生搜索、尺寸、参考图和并发，附加提示词 %s', async (imagePromptHints) => {
+    const config = { ...settings({ ...profile, apiMode: 'responses', selectedModel: 'gemini-3.1-flash-image' }), imagePromptHints }
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ candidates: [
+      { content: { parts: [{ inlineData: { mimeType: 'image/png', data: 'QQ==' } }] } },
+    ] }))
+    const params = { ...DEFAULT_PARAMS, n: 2, resolution: '512', aspect_ratio: '16:9', thinking_level: 'high' as const, google_search: true, image_search: true }
+    const request = { settings: config, prompt: '画猫', params, inputImageDataUrls: Array(14).fill(PNG) }
+    const result = await callImageApi(request)
+    expect(result.images).toHaveLength(2)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    for (const [url, init] of fetch.mock.calls) {
+      expect(url).toBe('https://example.com/gateway/v1beta/models/gemini-3.1-flash-image:generateContent')
+      expect(init?.headers).toMatchObject({ 'x-goog-api-key': 'test-key' })
+      const body = JSON.parse(String(init?.body))
+      const text = imagePromptHints ? '生成图像：\n画猫\n请使用 google:search 搜索相关信息。\n请使用 google:image_search 搜索图片，作为生成图像的参考。' : '画猫'
+      expect(body.contents[0].parts[0]).toEqual({ text })
+      expect(body.contents[0].parts.slice(1)).toEqual(Array(14).fill({ inlineData: { mimeType: 'image/png', data: 'aW1hZ2U=' } }))
+      expect(body.generationConfig).toEqual({ imageConfig: { imageSize: '512', aspectRatio: '16:9' }, responseModalities: ['IMAGE'], thinkingConfig: { thinkingLevel: 'HIGH' } })
+      expect(body.tools).toEqual([{ googleSearch: { searchTypes: { webSearch: {}, imageSearch: {} } } }])
+      expect(body).not.toHaveProperty('response_format')
+    }
+    await expect(callImageApi({ ...request, inputImageDataUrls: Array(15).fill(PNG) })).rejects.toThrow('14 张')
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['images', 'responses'] as const)('Grok 直接生图在 %s 配置中使用 Images', async (apiMode) => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ data: [{ b64_json: '/9j/QQ==' }] }))
+    const config = settings({ ...profile, apiMode, selectedModel: 'grok-imagine-image' })
+    await callImageApi({ settings: config, params: DEFAULT_PARAMS, prompt: '画猫', inputImageDataUrls: [] })
+    expect(fetch.mock.calls[0][0]).toBe('https://example.com/gateway/v1/images/generations')
+    const body = JSON.parse(String(fetch.mock.calls[0][1]?.body))
+    expect(body).toMatchObject({ model: 'grok-imagine-image', response_format: 'b64_json' })
+    expect(body).not.toHaveProperty('quality')
+  })
+
+  it('GPT Image 按接口使用图像模型或文本模型及其图像工具', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({ data: [{ b64_json: 'QQ==' }] }))
+      .mockResolvedValueOnce(json({ output: [{ type: 'image_generation_call', result: 'QQ==' }] }))
+    const params = { ...DEFAULT_PARAMS, quality: 'max' as const, complexity: 'high' as const, background: 'transparent' as const }
+    await callImageApi({ settings: settings(profile), params, prompt: '画猫', inputImageDataUrls: [] })
+    const text = settings({ ...profile, model: 'text-example, grok-imagine-image', apiMode: 'responses', imageGenerationModel: 'gpt-image-2.6-flare', reasoningEffort: 'high', streamImages: false })
+    await callImageApi({ settings: text, params, prompt: '画猫', inputImageDataUrls: [] })
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['https://example.com/gateway/v1/images/generations', 'https://example.com/gateway/v1/responses'])
+    const [image, response] = fetch.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))
+    expect(image).toMatchObject({ model: 'gpt-image-2.6-sunburst', quality: 'max', complexity: 'high', background: 'transparent', response_format: 'b64_json' })
+    expect(response).toMatchObject({ model: 'text-example', reasoning: { effort: 'high' }, tools: [{ type: 'image_generation', model: 'gpt-image-2.6-flare', quality: 'max', complexity: 'high', background: 'transparent' }] })
   })
 })
 
@@ -229,28 +304,6 @@ describe('Google 单次生成', () => {
 })
 
 describe('OpenAI Images 模型适配', () => {
-  it('Grok 数字别名使用 size 和链接参考图，在 generations 中提交', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch')
-      .mockResolvedValueOnce(json({ data: [{ task_id: 'example-task' }] }))
-      .mockResolvedValueOnce(json({ data: { status: 'completed', result: { images: [{ url: [PNG] }] } } }))
-    const config = settings({ model: 'grok-imagine-1.5-ext' })
-    const profile = getActiveApiProfile(config)
-    expect(getImageModelOptions(profile).resolutions).toEqual([])
-    expect(getImageModelOptions(profile).ratios).not.toContain('21:9')
-    const params = normalizeParamsForSettings({ ...DEFAULT_PARAMS, n: 2, aspect_ratio: '16:9', resolution: '2K', quality: 'medium' }, config)
-    expect(params.resolution).toBeUndefined()
-    await callImageApi({ settings: config, prompt: '猫', params, inputImageDataUrls: [PNG], inputImageUrls: ['https://images.example.com/input.png'] })
-    expect(fetchMock.mock.calls[0][0]).toBe('https://example.com/v1/images/generations')
-    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ model: 'grok-imagine-1.5-ext', prompt: '猫', n: 2, size: '16:9', image_urls: ['https://images.example.com/input.png'] })
-    expect(fetchMock.mock.calls[1][0]).toBe('https://example.com/v1/tasks/example-task')
-  })
-
-  it('Grok 数字别名拒绝本地参考图，避免提交无效的 Base64 请求', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch')
-    await expect(callImageApi({ settings: settings({ model: 'grok-imagine-1.5-ext' }), prompt: '猫', params: DEFAULT_PARAMS, inputImageDataUrls: [PNG], inputImageUrls: [null] })).rejects.toThrow('只接受链接参考图')
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
   it('Gemini 替换 GPT 参数，并在 generations 中传递参考图', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ data: [{ b64_json: 'aW1hZ2U=' }] }))
     await callImageApi({ settings: settings({ model: 'gemini-nano-banana-example', streamImages: true }), prompt: '猫', params: { ...DEFAULT_PARAMS, n: 3, quality: 'max', aspect_ratio: '3:2', resolution: '4K' }, inputImageDataUrls: [PNG] })
@@ -259,9 +312,17 @@ describe('OpenAI Images 模型适配', () => {
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ model: 'gemini-nano-banana-example', prompt: '猫', n: 3, size: '3:2', resolution: '4K', image_urls: [PNG] })
   })
 
-  it.each(['openai', 'xai'])('Grok 在 %s 入口使用 JSON 编辑及原生参数', async (provider) => {
+  it.each(['openai', 'xai', 'new-api'])('Grok 在 %s 入口使用 JSON 编辑及原生参数', async (provider) => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ data: [{ b64_json: '/9j/aW1hZ2U=' }, { b64_json: '/9j/second' }] }))
-    const result = await callImageApi({ settings: settings({ provider, model: 'grok-imagine-image-2.0', responseFormatB64Json: true }), prompt: '合并', params: { ...DEFAULT_PARAMS, n: 2, aspect_ratio: '16:9', resolution: '2K', quality: 'medium' }, inputImageDataUrls: [PNG, PNG] })
+    const config = settings({ provider, model: 'grok-imagine-image-2.0', responseFormatB64Json: true })
+    const profile = getActiveApiProfile(config)
+    const params = { ...DEFAULT_PARAMS, n: 2, aspect_ratio: '16:9', resolution: '2K', quality: 'medium' as const }
+    const prepared = resolveImageSpec(config, profile, params, { inputImageCount: 2 })
+    expect(prepared.params.output_format).toBe('jpeg')
+    expect(prepared.controls.output_format.disabledReason).toBe('输出格式由接口决定')
+    const transparent = resolveImageSpec(config, profile, { ...params, transparent_output: true })
+    expect(transparent.params).toMatchObject({ output_format: 'png', transparent_output: true })
+    const result = await callImageApi({ settings: config, prepared, prompt: '合并', params, inputImageDataUrls: [PNG, PNG] })
     expect(fetchMock).toHaveBeenCalledOnce()
     expect(fetchMock.mock.calls[0][0]).toBe('https://example.com/v1/images/edits')
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ model: 'grok-imagine-image-2.0', prompt: '合并', n: 2, aspect_ratio: '16:9', resolution: '2k', quality: 'medium', images: [{ type: 'image_url', url: PNG }, { type: 'image_url', url: PNG }], response_format: 'b64_json' })
@@ -305,7 +366,7 @@ describe('异步任务和自定义多模型映射', () => {
       .mockImplementation(async () => json({ data: { status: 'completed', result: { images: [{ url: PNG }] } } }))
     const config = settings({ provider, model, apiProxy: true })
     await callImageApi({ settings: config, prompt: '猫', params: DEFAULT_PARAMS, inputImageDataUrls: [] })
-    await getCustomQueuedImageResult(getActiveApiProfile(config), OPENAI_IMAGE_TASK_PROVIDER, 'example-task', DEFAULT_PARAMS)
+    await pollProviderAsyncJob(config, getActiveApiProfile(config), { jobId: 'example-task' }, DEFAULT_PARAMS)
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api-proxy/images/generations', '/api-proxy/tasks/example-task', '/api-proxy/tasks/example-task'])
   })
 
@@ -347,19 +408,26 @@ describe('异步任务和自定义多模型映射', () => {
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ request_type: 'async', input: { mode: 'image-to-image', prompt: '猫', aspect_ratio: '3:2', resolution: '4k', image_urls: ['https://images.example.com/input.png'] } })
   })
 
-  it('兼容接口提交后轮询，不重复生成；可恢复同一个任务', async () => {
+  it.each([
+    ['openai', 'gemini-nano-banana-example', 'v1'],
+    ['bytedance', 'doubao-seedream-4-0', 'v3'],
+  ])('%s 提交、轮询和恢复使用同一 API 版本', async (provider, model, version) => {
     const fetchMock = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(json({ data: [{ task_id: 'task/1', status: 'submitted' }] }))
       .mockResolvedValueOnce(json({ data: { status: 'completed', result: { images: [{ url: [PNG] }] } } }))
     const enqueued = vi.fn()
-    const config = settings({ model: 'gemini-nano-banana-example' })
+    const config = settings({ provider, model, baseUrl: 'https://example.com' })
     const result = await callImageApi({ settings: config, prompt: '猫', params: DEFAULT_PARAMS, inputImageDataUrls: [], onCustomTaskEnqueued: enqueued })
     expect(enqueued).toHaveBeenCalledWith({ taskId: 'task/1' })
-    expect(fetchMock.mock.calls[1][0]).toBe('https://example.com/v1/tasks/task%2F1')
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      `https://example.com/${version}/images/generations`,
+      `https://example.com/${version}/tasks/task%2F1`,
+    ])
     expect(result.images).toEqual([PNG])
     fetchMock.mockClear().mockResolvedValue(json({ data: { status: 'completed', result: { images: [{ url: [PNG] }] } } }))
-    await getCustomQueuedImageResult(getActiveApiProfile(config), OPENAI_IMAGE_TASK_PROVIDER, 'task/1', DEFAULT_PARAMS)
+    await pollProviderAsyncJob(config, getActiveApiProfile(config), { jobId: 'task/1' }, DEFAULT_PARAMS)
     expect(fetchMock).toHaveBeenCalledOnce()
+    expect(fetchMock.mock.calls[0][0]).toBe(`https://example.com/${version}/tasks/task%2F1`)
     expect(fetchMock.mock.calls[0][1]?.method).toBe('GET')
   })
 

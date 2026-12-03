@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { PresetConfig } from '../types'
 import { DEFAULT_PARAMS } from '../types'
-import { createDefaultOpenAIProfile, DEFAULT_SETTINGS, importCustomProviderSettingsFromJson, mergePresetImportedSettings, normalizeSettings } from './apiProfiles'
+import { createDefaultOpenAIProfile } from '../providers/profileConfig'
+import { DEFAULT_SETTINGS, normalizeSettings } from '../store/settingsSchema'
+import { importCustomProviderSettingsFromJson, mergePresetImportedSettings } from '../providers/presetMerge'
 import { normalizePersistedState } from './persistedState'
 
 const image = createDefaultOpenAIProfile({ id: 'image', isDefault: true })
@@ -38,12 +40,8 @@ describe('Agent deployment settings', () => {
     { textProfileId: 'missing' },
     { textProfileId: image.id },
     { imageProfileId: null },
-  ])('ignores invalid agent settings without losing profiles: %j', (agent) => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const imported = importCustomProviderSettingsFromJson(JSON.stringify({ ...config, agent }), [], { deploymentConfig: true })
-    expect(imported.agent).toBeUndefined()
-    expect(imported.profiles.map((profile) => profile.id)).toEqual(['image', 'text', 'other'])
-    expect(warn).toHaveBeenCalledOnce()
+  ])('拒绝引用或模式无效的 Agent 预置 %j', (agent) => {
+    expect(() => importCustomProviderSettingsFromJson(JSON.stringify({ ...config, agent }), [], { deploymentConfig: true })).toThrow('agent.')
   })
 
   it('applies deployment changes once, preserves local edits, and releases removed fields', () => {

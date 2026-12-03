@@ -1,50 +1,142 @@
-import type { ApiProvider, TaskParams, TaskRecord } from '../types'
+import type { ApiProfile, ApiProvider, TaskAsyncJob, TaskParams, TaskRecord } from '../types'
+import { usesCompatibleImageTaskProtocol } from '../providers/customProviderSchema'
+import type { CallApiResult } from '../providers/imagePipeline'
+import { stripInjectedCodexCliSizePrompt } from './size'
+import { type prepareImageRequest, isVectorOrAnimatedFormat } from '../domain/image'
+import { createTransparentOutputMeta } from './transparentImage'
 
-type TaskLifecyclePatch = Pick<TaskRecord, 'status' | 'error' | 'finishedAt' | 'elapsed'>
+type TaskInput = Pick<TaskRecord, 'id' | 'prompt' | 'createdAt' | 'startedAt' | 'inputImageIds' | 'maskTargetImageId' | 'maskImageId' | 'markupImageId' | 'sourceMode'
+  | 'isFavorite' | 'favoriteCollectionIds' | 'agentConversationId' | 'agentRoundId' | 'agentMessageId' | 'agentToolCallId' | 'agentBatchCallId' | 'agentBatchItemId'>
+
+export function createRunningTask(profile: ApiProfile, prepared: ReturnType<typeof prepareImageRequest>, input: TaskInput): TaskRecord {
+  const params = prepared.params
+  const transparent = input.sourceMode !== 'agent' && params.transparent_output && profile.transparentBackgroundMethod === 'local' && !isVectorOrAnimatedFormat(params.output_format)
+    ? createTransparentOutputMeta(input.prompt) : null
+  return {
+    ...input, params,
+    searchPreferences: prepared.searchPreferences,
+    paramSupport: prepared.output.paramSupport,
+    apiProvider: profile.provider,
+    apiProfileId: profile.id,
+    apiProfileName: profile.name,
+    apiMode: profile.apiMode,
+    apiModel: profile.model,
+    transparentOutput: transparent?.transparentOutput,
+    transparentPrompt: transparent?.effectivePrompt,
+    outputImages: [],
+    status: 'running',
+    error: null,
+    finishedAt: null,
+    elapsed: null,
+  }
+}
+
 type ActualParams = Partial<TaskParams>
+
+export function getGeneratedImageCount(task: Pick<TaskRecord, 'outputImages' | 'remoteOutputs'>) {
+  return task.outputImages.length + (task.remoteOutputs?.length ?? 0)
+}
 
 export function getTaskOutputSlots(task: TaskRecord) {
   const errors = new Map(task.outputErrors?.map((item) => [item.requestIndex, item.error]))
-  const count = Math.max(task.outputImages.length + errors.size, ...Array.from(errors.keys(), (index) => index + 1))
+  const remote = new Map(task.remoteOutputs?.map((item) => [item.requestIndex, item]))
+  const count = Math.max(getGeneratedImageCount(task) + errors.size, ...Array.from(errors.keys(), (index) => index + 1))
   let outputImageIndex = 0
+  let generatedIndex = 0
+  const orderedUrls = task.rawImageUrls?.length === getGeneratedImageCount(task) ? task.rawImageUrls : undefined
   return Array.from({ length: count }, (_, requestIndex) => {
-    const error = errors.get(requestIndex)
-    if (error) return { requestIndex, outputImageIndex: -1, imageId: '', error }
+    const error = errors.get(requestIndex) ?? ''
+    const link = remote.get(requestIndex)
+    const legacyUrl = error ? undefined : orderedUrls?.[generatedIndex++]
+    if (error || link) return { remoteOutput: link, sourceUrl: link?.url, requestIndex, outputImageIndex: -1, imageId: '', error }
     const index = outputImageIndex++
-    return { requestIndex, outputImageIndex: index, imageId: task.outputImages[index] ?? '', error: '' }
-  }).filter((slot) => slot.imageId || slot.error)
+    return { requestIndex, outputImageIndex: index, imageId: task.outputImages[index] ?? '', sourceUrl: task.downloadedImageUrls?.[index] ?? legacyUrl, error: '' }
+  }).filter((slot) => slot.imageId || slot.error || slot.remoteOutput)
 }
 
-export function createTaskDonePatch(task: Pick<TaskRecord, 'createdAt' | 'startedAt'>, now: number): TaskLifecyclePatch {
+export const AGENT_STOPPED_MESSAGE = '已停止生成。'
+
+export function getTaskAsyncJob(task: TaskRecord): TaskAsyncJob | null {
+  if (typeof task.apiProvider !== 'string' || !task.apiProvider.trim()) return null
+  const fal = task.apiProvider === 'fal'
+  const job = task.asyncJob ?? (fal
+    ? { kind: 'fal', jobId: task.falRequestId, endpoint: task.falEndpoint, recoverable: task.falRecoverable }
+    : { kind: 'custom', jobId: task.customTaskId, recoverable: task.customRecoverable })
+  if ((job.kind !== 'fal' && job.kind !== 'custom') || fal !== (job.kind === 'fal')) return null
+  if (typeof job.jobId !== 'string' || !job.jobId.trim()) return null
+  const endpoint = typeof job.endpoint === 'string' && job.endpoint.trim() ? job.endpoint : undefined
+  const recoverable = job.recoverable === true && (job.kind !== 'fal' || Boolean(endpoint)) && task.status !== 'done' && task.error !== AGENT_STOPPED_MESSAGE
+  if (task.asyncJob && task.asyncJob.recoverable === recoverable && task.asyncJob.endpoint === endpoint) return task.asyncJob
+  return { kind: job.kind, jobId: job.jobId, ...(endpoint && { endpoint }), recoverable }
+}
+
+export function normalizeTaskAsyncJob(task: TaskRecord): TaskRecord {
+  const job = getTaskAsyncJob(task) ?? undefined
+  if (task.asyncJob === job && !('falRequestId' in task || 'falEndpoint' in task || 'falRecoverable' in task ||
+    'customTaskId' in task || 'customRecoverable' in task)) return task
+  const { asyncJob, falRequestId, falEndpoint, falRecoverable, customTaskId, customRecoverable, ...record } = task
+  return job ? { ...record, asyncJob: job } : record
+}
+
+function getTerminalJobPatch(task: TaskRecord) {
+  const job = getTaskAsyncJob(task)
   return {
-    status: 'done',
+    ...(job && { asyncJob: { ...job, recoverable: false } }),
+    ...('falRecoverable' in task && { falRecoverable: false }),
+    ...('customRecoverable' in task && { customRecoverable: false }),
+  }
+}
+
+export function createTaskDonePatch(task: TaskRecord, now: number) {
+  return {
+    ...getTerminalJobPatch(task),
+    status: 'done' as const,
     error: null,
     finishedAt: now,
     elapsed: now - (task.startedAt ?? task.createdAt),
   }
 }
 
-export function createTaskErrorPatch(task: Pick<TaskRecord, 'createdAt' | 'startedAt'>, error: string, now: number): TaskLifecyclePatch {
+export function createTaskErrorPatch(task: TaskRecord, error: string, now: number) {
   return {
-    status: 'error',
+    ...getTerminalJobPatch(task),
+    status: 'error' as const,
     error,
     finishedAt: now,
     elapsed: now - (task.startedAt ?? task.createdAt),
   }
 }
 
-export function markInterruptedOpenAIRunningTasks(tasks: TaskRecord[], now: number) {
+/** fal.ai 轮询同时需要请求 ID 和队列端点。 */
+export function getRecoverableTaskJob(task: TaskRecord) {
+  const job = getTaskAsyncJob(task)
+  if (!job || (job.kind === 'fal' && !job.endpoint)) return null
+  return task.status === 'running' || (task.status === 'error' && job.recoverable) ? job : null
+}
+
+export function getTaskRecoveryKind(task: TaskRecord) {
+  return getRecoverableTaskJob(task)?.kind ?? null
+}
+
+export function getTaskLifecycle(task: TaskRecord) {
+  return task.status === 'error' && getTaskRecoveryKind(task) ? 'recovering' : task.status
+}
+
+export function isTaskActive(task: TaskRecord) {
+  const phase = getTaskLifecycle(task)
+  return phase === 'running' || phase === 'recovering'
+}
+
+export function markInterruptedRunningTasks(tasks: TaskRecord[], now: number) {
   const interruptedTasks: TaskRecord[] = []
   const updatedTasks = tasks.map((task) => {
-    const isOpenAITask = (task.apiProvider ?? 'openai') !== 'fal'
-    if (task.status !== 'running' || !isOpenAITask || task.customTaskId) return task
+    if (task.status !== 'running' || getTaskRecoveryKind(task)) return task
 
-    const updated: TaskRecord = {
+    const updated = normalizeTaskAsyncJob({
       ...task,
       ...createTaskErrorPatch(task, '请求中断', now),
-      falRecoverable: false,
       elapsed: Math.max(0, now - (task.startedAt ?? task.createdAt)),
-    }
+    })
     interruptedTasks.push(updated)
     return updated
   })
@@ -82,6 +174,11 @@ export function normalizeActualParams(params: ActualParams | undefined): ActualP
 }
 
 export function normalizeTaskImageMetadata(task: TaskRecord): TaskRecord {
+  if (task.status === 'error' && task.rawImageUrls?.length && task.error && /^(?:图片已生成，但因服务商未允许跨域，图片链接下载失败。|图片链接下载失败（|图片 URL 下载失败：HTTP )/.test(task.error)) {
+    const downloadError = task.error
+    task = { ...task, status: 'done', error: null, remoteOutputs: task.rawImageUrls.map((url, requestIndex) => ({ url, requestIndex, downloadError })) }
+  }
+  task = normalizeTaskAsyncJob(task)
   const actualParams = normalizeActualParams(task.actualParams)
   const outputIds = new Set(task.outputImages)
   const entries = Object.entries(task.actualParamsByImage ?? {})
@@ -126,4 +223,27 @@ export function mapRevisedPromptsByImage(outputIds: string[], revisedPrompts: Ar
     return acc
   }, {})
   return mapped && Object.keys(mapped).length > 0 ? mapped : undefined
+}
+
+export function getGalleryResultFields(task: TaskRecord, profile: ApiProfile, result: CallApiResult, outputImages: string[]) {
+  const asyncCustom = getTaskAsyncJob(task)?.kind === 'custom' && profile.provider !== 'fal' && !usesCompatibleImageTaskProtocol(profile.provider)
+  const requestPrompt = task.transparentOutput && task.transparentPrompt ? task.transparentPrompt : task.prompt
+  const displayPrompt = (prompt: string | undefined) => prompt && profile.codexCli
+    ? stripInjectedCodexCliSizePrompt(prompt, requestPrompt, task.params.size) : prompt
+  const revisedPrompts = result.revisedPrompts?.map(displayPrompt)
+  const remoteOutputs = result.remoteOutputs?.map((output) => ({
+    ...output, revisedPrompt: displayPrompt(output.revisedPrompt),
+  }))
+  const paramsList = asyncCustom ? undefined : result.actualParamsList
+  const actualParams = deriveGalleryActualParams(profile.provider, asyncCustom, result.actualParams, paramsList, outputImages.length + (remoteOutputs?.length ?? 0))
+  const storePrompts = profile.provider !== 'fal' && !asyncCustom
+  return {
+    outputImages, remoteOutputs, actualParams,
+    actualParamsByImage: mapActualParamsByImage(outputImages, paramsList),
+    revisedPromptByImage: storePrompts ? mapRevisedPromptsByImage(outputImages, revisedPrompts) : undefined,
+    downloadedImageUrls: result.downloadedImageUrls,
+    outputErrors: result.failedRequests?.length ? result.failedRequests : undefined,
+    searchGrounding: result.searchGrounding,
+    streamPartialImageIds: undefined,
+  }
 }

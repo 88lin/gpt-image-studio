@@ -4,9 +4,10 @@ import { invoke } from '@tauri-apps/api/core'
 import type { SkillInfo } from './types'
 import { initStore, useStore } from './store'
 import { clearUrlSettingParams, hasUrlSettingParams } from './lib/urlSettings'
-import { createDefaultOpenAIProfile, hasDefaultPresetConfig, isAgentTextApiProfile, normalizeSettings } from './lib/apiProfiles'
+import { createDefaultDeploymentProfile, hasDefaultPresetConfig } from './providers/profileConfig'
 import { getCustomProviderConfigUrl, hasEmbeddedDefaultConfig, loadCustomProviderSettingsFromUrl, loadEmbeddedDefaultConfig } from './lib/customProviderConfigUrl'
-import { getDefaultPresetProfileId, getPresetProfileIds, isPresetConfigOnlyEnabled, setPresetConfig } from './lib/presetConfig'
+import { createErrorDialog } from './lib/errorDialog'
+import { setPresetConfig } from './lib/presetConfig'
 import { mergeSponsorPresets } from './lib/sponsorPresets'
 import { useDockerApiUrlMigrationNotice } from './hooks/useDockerApiUrlMigrationNotice'
 import { useAppFonts } from './hooks/useAppFonts'
@@ -171,57 +172,31 @@ export default function App() {
 
     const customProviderConfigUrl = getCustomProviderConfigUrl()
     const embeddedDefaultConfig = hasEmbeddedDefaultConfig()
-    const loadDefaultConfig = () => embeddedDefaultConfig
-      ? Promise.resolve().then(() => loadEmbeddedDefaultConfig())
-      : loadCustomProviderSettingsFromUrl(customProviderConfigUrl)
-
-    void initStore()
-      .then(async () => {
-        const loadedSettings = embeddedDefaultConfig || customProviderConfigUrl
-          ? await loadDefaultConfig().catch((error) => {
-              console.warn('Failed to load deployment config, keeping previous presets:', error)
-              return useStore.getState().previousPresetConfig
-            })
+    void initStore(async () => {
+      const state = useStore.getState()
+      const loadedSettings = embeddedDefaultConfig
+        ? loadEmbeddedDefaultConfig()
+        : customProviderConfigUrl
+          ? await loadCustomProviderSettingsFromUrl(customProviderConfigUrl)
           : hasDefaultPresetConfig()
-            ? {
-                customProviders: [],
-                profiles: [{ ...createDefaultOpenAIProfile(), isDefault: true }],
-              }
+            ? { customProviders: [], profiles: [{ ...createDefaultDeploymentProfile(), isDefault: true }] }
             : null
-        const importedSettings = mergeSponsorPresets(loadedSettings, useStore.getState().settings)
-        setPresetConfig(importedSettings)
+      const importedSettings = mergeSponsorPresets(loadedSettings, state.settings)
+      setPresetConfig(importedSettings)
 
-        const state = useStore.getState()
-        await state.setPresetImportedSettings(importedSettings)
-
-        const current = useStore.getState()
-        const presetIds = getPresetProfileIds()
-        const defaultPresetId = getDefaultPresetProfileId()
-        const settings = isPresetConfigOnlyEnabled()
-          ? normalizeSettings({
-              ...current.settings,
-              activeProfileId: presetIds.has(current.settings.activeProfileId)
-                ? current.settings.activeProfileId
-                : defaultPresetId ?? [...presetIds][0],
-              agentTextProfileId: current.settings.agentTextProfileId && presetIds.has(current.settings.agentTextProfileId)
-                ? current.settings.agentTextProfileId
-                : current.settings.profiles.find((profile) => presetIds.has(profile.id) && isAgentTextApiProfile(profile))?.id ?? null,
-              agentImageProfileId: current.settings.agentImageProfileId && presetIds.has(current.settings.agentImageProfileId)
-                ? current.settings.agentImageProfileId
-                : defaultPresetId ?? [...presetIds][0],
-            })
-          : current.settings
-        current.setSettings(settings)
+      await state.setPresetImportedSettings(importedSettings)
+    })
+      .then(() => {
+        if (importParams) promptImportLink(importParams, true)
       })
       .catch((error) => {
-        console.warn('Failed to import preset config:', error)
-        setPresetConfig(null)
+        console.warn('启动时加载配置失败', error)
+        setPresetConfig(useStore.getState().previousPresetConfig)
+        useStore.getState().setConfirmDialog(createErrorDialog('预置配置加载失败', error, '启动时加载配置失败，已保留原有预置配置。'))
       })
       .finally(() => {
         // 不等待用户确认，客户端的剪贴板和 deep link 监听依赖它
         setStartupImportDone(true)
-        // 预置配置写入后再提示，确认框按导入前的实际设置描述变化
-        if (importParams) promptImportLink(importParams, true)
       })
   }, [])
 

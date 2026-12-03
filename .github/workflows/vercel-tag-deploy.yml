@@ -4,17 +4,19 @@ on:
   push:
     branches:
       - main
-    tags: ['v*']
     paths:
       - package.json
-  workflow_run:
-    workflows: ['Build Desktop Client']
-    types: [completed]
+  workflow_call:
+    secrets:
+      VERCEL_DEPLOY_HOOK:
+        required: false
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   deploy:
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     env:
       VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
@@ -23,34 +25,19 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Check version change
+      - name: Check release version
         id: release
         env:
           BEFORE_SHA: ${{ github.event.before }}
-          GH_TOKEN: ${{ github.token }}
           SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          REF_DELETED: ${{ github.event.deleted }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || "$GITHUB_REF" == refs/tags/v* ]]; then
             echo "deploy=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          # 配置了签名私钥时，推送 tag 先构建客户端，构建成功后由 workflow_run 部署；未配置时推送 tag 直接部署
-          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
-            [[ -n "$SIGNING_KEY" ]] && deploy=true || deploy=false
-            echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            [[ -z "$SIGNING_KEY" ]] && deploy=true || deploy=false
-            [[ "$deploy" == false ]] && echo "Signing key is set. Vercel deployment will run after the desktop client build."
-            echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # 自行发布客户端时，main 上的版本提交也等待客户端发布完成；未配置签名的 Fork 仍按版本变化部署。
-          if [[ -n "$SIGNING_KEY" ]]; then
-            echo "Desktop signing is configured. Waiting for the desktop release workflow."
+          if [[ -n "$SIGNING_KEY" || "$REF_DELETED" == true ]]; then
             echo "deploy=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi

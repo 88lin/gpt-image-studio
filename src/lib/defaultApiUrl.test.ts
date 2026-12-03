@@ -3,6 +3,12 @@ import { buildApiUrl } from './devProxy'
 import { parseDefaultApiUrl } from './defaultApiUrl'
 
 describe('parseDefaultApiUrl', () => {
+  it('only sets model list visibility for explicit deployment values', () => {
+    expect(parseDefaultApiUrl('https://example.com').showInModelList).toBeUndefined()
+    expect(parseDefaultApiUrl('https://example.com?showInModelList=true').showInModelList).toBe(true)
+    expect(parseDefaultApiUrl('https://example.com?showInModelList=false').showInModelList).toBe(false)
+  })
+
   it.each(['', '   ', ' gpt-image-2.5-flare '])('preserves and trims an explicit image generation model %j', (model) => {
     const params = new URLSearchParams({ apiMode: 'responses', imageGenerationModel: model })
     const parsed = parseDefaultApiUrl(`https://api.example.com?${params}`)
@@ -38,4 +44,12 @@ it('parses SVG, Base64 and timeout defaults without accepting invalid values', (
 
 it('ignores the apiProxy query parameter', () => {
   expect(parseDefaultApiUrl('https://example.com?apiProxy=true')).toEqual({ baseUrl: 'https://example.com' })
+})
+
+it.each([false, true])('部署默认地址识别 New API 并保留租户路径，带 apiUrl 参数 %s', (override) => {
+  const target = 'https://example.test/v1/tenant/v1beta/'
+  const url = new URL(override ? 'https://app.example.test' : target)
+  url.searchParams.set('provider', 'new-api')
+  if (override) url.searchParams.set('apiUrl', target)
+  expect(parseDefaultApiUrl(url.href)).toEqual({ provider: 'new-api', baseUrl: 'https://example.test/v1/tenant' })
 })
