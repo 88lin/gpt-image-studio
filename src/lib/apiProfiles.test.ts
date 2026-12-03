@@ -1434,6 +1434,11 @@ describe('legacy Grok migration', () => {
     }))
     expect(imported.profiles[0]).toMatchObject({ id: 'legacy-grok', provider: 'xai', apiKey: 'saved-key', model: 'grok-imagine-image-2' })
   })
+
+  it('rejects an invalid API mode before migrating a legacy Grok profile', () => {
+    const json = JSON.stringify({ profiles: [{ provider: 'grok', apiMode: 'invalid' }] })
+    expect(() => importCustomProviderSettingsFromJson(json)).toThrow('apiMode 格式无效')
+  })
 })
 
 describe('custom providers', () => {

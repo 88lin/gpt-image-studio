@@ -21,12 +21,10 @@ export function validateDeploymentProviderIds(input: unknown) {
 
 export function normalizeDeploymentProfileEntries(input: unknown, customProviderIds: Set<string>, nativeTransparentProviderIds = new Set<string>(), deploymentConfig = false) {
   if (input !== undefined && !Array.isArray(input)) throw new Error('profiles 必须是数组')
+  const usedIds = new Set<string>()
   const records = (input ?? []).map((item) => {
     if (!isRecord(item)) throw new Error('API 配置必须是对象')
-    return migrateLegacyGrokProfile(item, customProviderIds)
-  })
-  const usedIds = new Set<string>()
-  for (const record of records) {
+    const record = migrateLegacyGrokProfile(item, customProviderIds)
     const name = typeof record.name === 'string' ? record.name.trim() : ''
     const label = name ? `「${name}」` : ''
     const id = typeof record.id === 'string' ? record.id.trim() : ''
@@ -40,10 +38,11 @@ export function normalizeDeploymentProfileEntries(input: unknown, customProvider
       throw new Error('JSON 包含 Markdown 链接，请粘贴纯文本')
     }
 
-    if (typeof record.apiMode === 'string' && record.apiMode !== 'images' && record.apiMode !== 'responses') {
+    if (typeof item.apiMode === 'string' && item.apiMode !== 'images' && item.apiMode !== 'responses') {
       throw new Error('apiMode 格式无效，应为 images 或 responses')
     }
-  }
+    return record
+  })
   if (deploymentConfig && records.length > 1 && records.filter((record) => record.isDefault === true).length !== 1) {
     throw new Error('部署文件包含多个 API 配置时，必须且只能有一项设置 isDefault: true')
   }
