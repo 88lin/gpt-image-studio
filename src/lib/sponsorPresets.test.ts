@@ -1,15 +1,17 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { DEFAULT_PARAMS } from '../types'
 import { createDefaultOpenAIProfile } from '../providers/profileConfig'
 import { importCustomProviderSettingsFromJson } from '../providers/providerImport'
 import { mergePresetImportedSettings } from '../providers/presetMerge'
+import { callImageApi } from '../providers/registry'
 import { getActiveApiProfile, normalizeSettings } from '../store/settingsSchema'
 import { mergeSponsorPresets } from './sponsorPresets'
 
 describe('JSON sponsor presets', () => {
-  it('keeps a default OpenAI profile and SheApi without an environment variable', () => {
+  it('loads the default OpenAI profile and both sponsor presets without an environment variable', () => {
     const current = normalizeSettings({ profiles: [createDefaultOpenAIProfile()] })
     const imported = mergeSponsorPresets(null, current)
-    expect(imported.profiles.map((profile) => profile.id)).toEqual(['default-openai', 'sheapi'])
+    expect(imported.profiles.map((profile) => profile.id)).toEqual(['default-openai', 'sheapi', 'lyzm'])
     expect(imported.profiles.find((profile) => profile.id === 'sheapi')).toMatchObject({
       baseUrl: 'https://www.sheapi.top/v1', apiKey: '',
       model: 'gpt-image-2.6, gpt-image-2.6-sunburst, gpt-image-2.6-flare, gpt-image-2.5-sunburst, gpt-image-2.5-flare, gpt-image-2',
@@ -17,8 +19,45 @@ describe('JSON sponsor presets', () => {
       codexCli: false, streamImages: false, apiProxy: false,
     })
     expect(getActiveApiProfile(normalizeSettings({ profiles: imported.profiles, activeProfileId: 'sheapi' })).model).toBe('gpt-image-2.6')
+    expect(imported.profiles.find((profile) => profile.id === 'lyzm')).toMatchObject({
+      name: '生图小站', provider: 'openai', apiMode: 'images',
+      baseUrl: 'https://llm.lyzm.xyz/v1', apiKey: '',
+      model: 'gpt-image-2.6, gpt-image-2.5, gpt-image-2',
+      codexCli: false, streamImages: false, apiProxy: false,
+    })
+    expect(getActiveApiProfile(normalizeSettings({ profiles: imported.profiles, activeProfileId: 'lyzm' })).model).toBe('gpt-image-2.6')
     const merged = mergePresetImportedSettings(current, imported)
     expect(merged.settings.activeProfileId).toBe('default-openai')
+  })
+
+  it('sends generation and edit requests to the selected 生图小站 models', async () => {
+    const current = normalizeSettings({})
+    const merged = mergePresetImportedSettings(current, mergeSponsorPresets(null, current))
+    const profiles = merged.settings.profiles.map((profile) => profile.id === 'lyzm' ? { ...profile, apiKey: 'test-key' } : profile)
+    const settings = normalizeSettings({ ...merged.settings, profiles, activeProfileId: 'lyzm' })
+    const originalFetch = globalThis.fetch
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      if (String(url).startsWith('data:')) return originalFetch(url, init)
+      return Response.json({ data: [{ b64_json: 'aW1hZ2U=' }] })
+    })
+    const request = { prompt: 'prompt', params: DEFAULT_PARAMS }
+    try {
+      await callImageApi({ ...request, settings, inputImageDataUrls: [] })
+      const editProfiles = profiles.map((profile) => profile.id === 'lyzm' ? { ...profile, selectedModel: 'gpt-image-2.5' } : profile)
+      await callImageApi({ ...request, settings: { ...settings, profiles: editProfiles }, inputImageDataUrls: ['data:image/png;base64,aW1hZ2U='] })
+
+      const requests = fetchMock.mock.calls.filter(([url]) => String(url).startsWith('https:'))
+      expect(requests.map(([url]) => url)).toEqual([
+        'https://llm.lyzm.xyz/v1/images/generations',
+        'https://llm.lyzm.xyz/v1/images/edits',
+      ])
+      expect(JSON.parse(requests[0][1]?.body as string).model).toBe('gpt-image-2.6')
+      const edit = requests[1][1]?.body as FormData
+      expect(edit.get('model')).toBe('gpt-image-2.5')
+      expect(edit.get('image[]')).toBeInstanceOf(Blob)
+    } finally {
+      fetchMock.mockRestore()
+    }
   })
 
   it('keeps a single deployment profile as the default after merging JSON', () => {
@@ -27,7 +66,7 @@ describe('JSON sponsor presets', () => {
     }), [], { deploymentConfig: true })
     const current = normalizeSettings({ profiles: [createDefaultOpenAIProfile()] })
     const merged = mergePresetImportedSettings(current, mergeSponsorPresets(deployed, current))
-    expect(merged.settings.profiles.map((profile) => profile.id)).toEqual(['existing', 'sheapi'])
+    expect(merged.settings.profiles.map((profile) => profile.id)).toEqual(['existing', 'sheapi', 'lyzm'])
     expect(merged.settings.activeProfileId).toBe('existing')
   })
 
@@ -94,7 +133,7 @@ describe('JSON sponsor presets', () => {
     const current = normalizeSettings({})
     const profile = createDefaultOpenAIProfile({ id: 'sheapi', baseUrl: 'https://deployment.example.com/v1' })
     const imported = mergeSponsorPresets({ customProviders: [], profiles: [profile] }, current)
-    expect(imported.profiles).toEqual([{ ...profile, isDefault: true }])
+    expect(imported.profiles.find((item) => item.id === 'sheapi')).toEqual({ ...profile, isDefault: true })
   })
 
   it('preserves a configured default and SheApi when an environment preset is removed', () => {
@@ -114,7 +153,8 @@ describe('JSON sponsor presets', () => {
     const removed = mergePresetImportedSettings(first.settings, imported, { previousPresetConfig: first.presetConfig })
     const reloaded = mergePresetImportedSettings(removed.settings, mergeSponsorPresets(null, removed.settings), { previousPresetConfig: removed.presetConfig })
     for (const result of [removed, reloaded]) {
-      expect(result.settings.profiles.map((profile) => ({ ...profile, isDefault: undefined }))).toEqual(current.profiles)
+      expect(result.settings.profiles.filter((profile) => profile.id !== 'lyzm').map((profile) => ({ ...profile, isDefault: undefined }))).toEqual(current.profiles)
+      expect(result.settings.profiles.filter((profile) => profile.id === 'lyzm')).toHaveLength(1)
       expect(result.settings).toMatchObject({ activeProfileId: 'default-openai', agentImageProfileId: 'default-openai' })
       expect(result.presetConfig.profiles.every((profile) => profile.apiKey === '')).toBe(true)
     }
@@ -145,7 +185,7 @@ describe('JSON sponsor presets', () => {
     }), [], { deploymentConfig: true })
     const current = normalizeSettings({ profiles: [createDefaultOpenAIProfile()] })
     const imported = mergeSponsorPresets(deployed, current)
-    expect(imported.profiles.map((profile) => profile.id)).toEqual(['text', 'image', 'sheapi'])
+    expect(imported.profiles.map((profile) => profile.id)).toEqual(['text', 'image', 'sheapi', 'lyzm'])
     expect(imported.profiles.filter((profile) => profile.isDefault).map((profile) => profile.id)).toEqual(['image'])
     expect(imported.agent).toEqual(deployed.agent)
     const merged = mergePresetImportedSettings(current, imported)

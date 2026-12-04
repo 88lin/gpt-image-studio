@@ -26,6 +26,20 @@
       "streamImages": false,
       "streamPartialImages": 1,
       "transparentBackgroundMethod": "api"
+    },
+    {
+      "id": "lyzm",
+      "name": "生图小站",
+      "description": "[生图小站](https://llm.lyzm.xyz/sign-up?aff=kdsN) 提供 OpenAI 兼容的文生图和图生图接口，注册后填写本站的 API Key 即可使用。",
+      "provider": "openai",
+      "baseUrl": "https://llm.lyzm.xyz/v1",
+      "apiKey": "",
+      "model": "gpt-image-2.6,gpt-image-2.5,gpt-image-2",
+      "imageGenerationModel": "gpt-image-2.6",
+      "apiMode": "images",
+      "apiProxy": false,
+      "codexCli": false,
+      "streamImages": false
     }
   ]
 }
