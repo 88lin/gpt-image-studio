@@ -1,6 +1,6 @@
 [package]
 name = "gpt-image-studio"
-version = "1.0.1"
+version = "1.0.2"
 description = "GPT Image Studio"
 license = "MIT"
 edition = "2021"
