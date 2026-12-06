@@ -10,6 +10,7 @@ import { recordSyncDeletion, resetLocalSyncBaseline } from '../lib/syncStateStor
 import type { SyncStorage } from '../lib/syncStorage'
 import { DEFAULT_SETTINGS } from '../store/settingsSchema'
 import { useStore } from '../store/state'
+import { deferred } from '../test/storeTestHarness'
 
 const mockDb = vi.hoisted(() => ({
   tasks: new Map<string, TaskRecord>(),
@@ -72,6 +73,7 @@ vi.mock('../lib/imageCache', async (importOriginal) => {
 })
 
 import { cleanupUnusedCloudImages, clearCloudSyncData, syncCloudData } from './cloudSync'
+import { withRemoteSyncLock } from './cloudSyncRemote'
 
 function createMemoryStorage(): SyncStorage & { files: Map<string, Uint8Array>; putCount: number } {
   const files = new Map<string, Uint8Array>()
@@ -163,6 +165,57 @@ describe('cloudSync end-to-end incremental sync', () => {
   afterEach(() => {
     setPresetConfig(null)
     vi.clearAllMocks()
+  })
+
+  it('keeps an empty vault untouched while another device is starting its first sync', async () => {
+    const remote = createMemoryStorage()
+    const competingLock = `operation-locks/${Date.now()}-sync-other-device.lock`
+    remote.files.set(competingLock, new Uint8Array())
+    const options = { configOverride: TEST_SYNC_CONFIG, storageOverride: remote }
+
+    expect((await syncCloudData(options)).synced).toBe(false)
+    expect((await cleanupUnusedCloudImages(options)).cleaned).toBe(false)
+    expect((await clearCloudSyncData(options)).cleared).toBe(false)
+    expect(useStore.getState().confirmDialog?.message).toContain('另一台设备正在同步')
+    expect(Array.from(remote.files.keys())).toEqual([competingLock])
+
+    remote.files.delete(competingLock)
+    expect((await syncCloudData(options)).synced).toBe(true)
+    expect(remote.files.has('meta.json')).toBe(true)
+  })
+
+  it('keeps a second device out while the first is initializing and renews the lock during long syncs', async () => {
+    vi.useFakeTimers()
+    const remote = createMemoryStorage()
+    const started = deferred<void>()
+    const finish = deferred<void>()
+    const first = withRemoteSyncLock(remote, 'sync', new AbortController().signal, async (storage) => {
+      started.resolve()
+      await finish.promise
+      await storage.put('meta.json', new Uint8Array([1]))
+    })
+    const second = vi.fn(async () => undefined)
+    try {
+      await started.promise
+      await expect(withRemoteSyncLock(remote, 'sync', new AbortController().signal, second))
+        .rejects.toThrow('另一台设备正在同步')
+      expect(remote.files.has('meta.json')).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(6 * 60 * 1000)
+      await expect(withRemoteSyncLock(remote, 'clear', new AbortController().signal, second))
+        .rejects.toThrow('另一台设备正在同步')
+      expect(second).not.toHaveBeenCalled()
+    } finally {
+      finish.resolve()
+      try {
+        await first
+      } finally {
+        vi.useRealTimers()
+      }
+    }
+    await withRemoteSyncLock(remote, 'sync', new AbortController().signal, second)
+    expect(second).toHaveBeenCalledOnce()
+    expect(Array.from(remote.files.keys())).toEqual(['meta.json'])
   })
 
   it('merges concurrent tasks across two devices incrementally without overwriting and deduplicates blobs', async () => {

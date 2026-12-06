@@ -171,6 +171,7 @@ export function createS3Storage(config: S3SyncConfig): SyncStorage {
     try {
       return await apiFetch(signed.requestUrl, {
         method: opts.method,
+        cache: 'no-store',
         headers: signed.headers,
         body: opts.body ? (opts.body as BodyInit) : undefined,
         signal: opts.signal,

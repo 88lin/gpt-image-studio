@@ -53,6 +53,7 @@ import {
   releaseRemoteMetaLock,
   runParallelAbortOnError,
   runWithConcurrency,
+  withRemoteSyncLock,
 } from './cloudSyncRemote'
 import { SettingsConflictError } from './dataApply'
 
@@ -64,6 +65,7 @@ interface CloudSyncOperationContext {
   concurrency: number
   scopeKey: string
   signal: AbortSignal
+  hasLease: () => boolean
 }
 
 async function runWithCrossTabSyncLock<T>(
@@ -87,6 +89,7 @@ async function runWithCrossTabSyncLock<T>(
 }
 
 async function runCloudSyncOperation<T>(opts: {
+  action: SyncLockAction
   configOverride?: SyncConfig
   storageOverride?: SyncStorage
   silent?: boolean
@@ -120,7 +123,9 @@ async function runCloudSyncOperation<T>(opts: {
       const concurrency = normalizeSyncConcurrency(config.concurrency)
       const scopeKey = getSyncScopeKey(config)
       await flushPendingSyncStateWrites()
-      return await opts.run({ config, storage, concurrency, scopeKey, signal })
+      updateDataProgress('检查云端操作锁')
+      return await withRemoteSyncLock(storage, opts.action, signal, (guardedStorage, operationSignal, hasLease) =>
+        opts.run({ config, storage: guardedStorage, concurrency, scopeKey, signal: operationSignal, hasLease }))
     } catch (err) {
       return opts.onError(err, signal)
     } finally {
@@ -170,6 +175,7 @@ export async function syncCloudData(options: CloudSyncOptions = {}): Promise<Clo
   let syncSettingsEnabled = false
 
   return runCloudSyncOperation<CloudSyncResult>({
+    action: 'sync',
     configOverride: options.configOverride,
     storageOverride: options.storageOverride,
     silent: reason !== 'manual',
@@ -179,7 +185,7 @@ export async function syncCloudData(options: CloudSyncOptions = {}): Promise<Clo
     activeTaskToastType: reason === 'manual' ? 'error' : 'info',
     emptyResult,
     validateExtra: (cfg) => (hasSyncContentSelected(cfg, presetConfigOnly) ? null : '请至少选择一项同步内容'),
-    run: async ({ config, storage, concurrency, scopeKey, signal }) => {
+    run: async ({ config, storage, concurrency, scopeKey, signal, hasLease }) => {
       const syncTasks = config.syncTasks
       const syncSettings = !presetConfigOnly && config.syncSettings
       syncSettingsEnabled = syncSettings
@@ -476,7 +482,7 @@ export async function syncCloudData(options: CloudSyncOptions = {}): Promise<Clo
           settingsUpdated,
         }
       } finally {
-        await releaseRemoteMetaLock(storage, lockedMeta, metaBlobsGcAtForUnlock, '释放同步锁失败')
+        if (hasLease()) await releaseRemoteMetaLock(storage, lockedMeta, metaBlobsGcAtForUnlock, '释放同步锁失败')
       }
     },
     onError: (err, signal) => {
@@ -513,12 +519,13 @@ export async function cleanupUnusedCloudImages(
   let deletedCount = 0
 
   return runCloudSyncOperation<CleanupCloudImagesResult>({
+    action: 'gc',
     configOverride: options.configOverride,
     storageOverride: options.storageOverride,
     progressTitle: '正在清理云端图片',
     activeTaskMessage: '有任务正在进行，完成或停止后再清理云端图片',
     emptyResult: { cleaned: false, deletedCount: 0 },
-    run: async ({ storage, concurrency, scopeKey, signal }) => {
+    run: async ({ storage, concurrency, scopeKey, signal, hasLease }) => {
       const localSync = resetScopeIfChanged(await loadLocalSyncState({ strict: true }), scopeKey)
 
       updateDataProgress('检查云端版本')
@@ -588,7 +595,7 @@ export async function cleanupUnusedCloudImages(
           updateDataProgress('清理云端未引用图片', ++deletedCount, unusedKeys.length, 'image')
         })
       } finally {
-        if (lockedMeta) {
+        if (lockedMeta && hasLease()) {
           const prevGcAt = typeof lockedMeta.blobsGcAt === 'number' && Number.isFinite(lockedMeta.blobsGcAt) ? lockedMeta.blobsGcAt : 0
           const nextBlobsGcAt = attemptedHashes.size > 0 ? Math.max(Date.now(), prevGcAt + 1) : (lockedMeta.blobsGcAt ?? null)
           await releaseRemoteMetaLock(storage, lockedMeta, nextBlobsGcAt, '释放清理锁失败')
@@ -640,12 +647,13 @@ export async function clearCloudSyncData(
   let deletedFiles = 0
 
   return runCloudSyncOperation<ClearCloudDataResult>({
+    action: 'clear',
     configOverride: options.configOverride,
     storageOverride: options.storageOverride,
     progressTitle: '正在清空云端数据',
     activeTaskMessage: '有任务正在进行，完成或停止后再清空云端数据',
     emptyResult: { cleared: false, deletedFiles: 0 },
-    run: async ({ storage, concurrency, scopeKey, signal }) => {
+    run: async ({ storage, concurrency, scopeKey, signal, hasLease }) => {
       const localSync = await loadLocalSyncState({ strict: true })
 
       updateDataProgress('检查云端同步目录')
@@ -700,7 +708,7 @@ export async function clearCloudSyncData(
         clearCompleted = true
       } finally {
         // 尚未发起任何文件删除就取消或失败时，恢复原 meta.json，避免残留 clear 锁和新 vaultId
-        if (!clearCompleted && !attemptedAnyDelete && deletedFiles === 0 && wroteClearingLock) {
+        if (!clearCompleted && !attemptedAnyDelete && deletedFiles === 0 && wroteClearingLock && hasLease()) {
           if (remoteMeta && remoteMeta.lock?.action !== 'clear') {
             const restoredMeta: SyncMetaFile = {
               formatVersion: remoteMeta.formatVersion,

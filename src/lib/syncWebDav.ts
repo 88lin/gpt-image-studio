@@ -88,7 +88,7 @@ export function createWebDavStorage(config: WebDavSyncConfig): SyncStorage {
 
   const request = async (url: string, init: RequestInit, signal?: AbortSignal) => {
     try {
-      return await apiFetch(url, { ...init, signal })
+      return await apiFetch(url, { cache: 'no-store', ...init, signal })
     } catch (err) {
       if (isAbortError(err, signal)) throw err
       throw formatNetworkError('webdav', err)

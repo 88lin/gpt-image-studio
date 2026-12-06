@@ -13,10 +13,12 @@ import {
   pruneChangeSetTombstones,
   SYNC_FORMAT_VERSION,
   type SyncChangeSet,
+  type SyncLockAction,
   type SyncMetaFile,
   type SyncSnapshotFile,
 } from '../lib/syncModel'
 import { createS3Storage } from '../lib/syncS3'
+import { generateSyncId } from '../lib/syncStateStorage'
 import type { SyncStorage } from '../lib/syncStorage'
 import { createWebDavStorage } from '../lib/syncWebDav'
 
@@ -25,6 +27,10 @@ export const BLOB_HASH_RE = /^[0-9a-f]{64}$/
 export const BLOB_TMP_RE = /^[0-9a-f]{64}\.[a-z0-9]+\.tmp$/
 
 const LOCK_TTL_MS = 5 * 60 * 1000
+const LOCK_REFRESH_MS = 60 * 1000
+const LOCK_DIR = 'operation-locks'
+const LOCK_FILE_RE = /^operation-locks\/(\d{13})-(sync|gc|clear)-[a-zA-Z0-9_-]+\.lock$/
+const RELEASED_LOCK = new Uint8Array([1])
 const MANAGED_DOMAIN_FILE_RE = /^(tasks|settings)\/(snapshots|deltas)\/\d{13}-[0-9a-f]{4}-[a-zA-Z0-9_-]+\.json\.gz(\.[a-z0-9]+\.tmp)?$/
 const MANAGED_BLOB_PATH_RE = /^blobs\/([0-9a-f]{2})\/\1[0-9a-f]{62}(\.[a-z0-9]+\.tmp)?$/
 
@@ -64,14 +70,105 @@ export function getActiveOtherDeviceLock(meta: SyncMetaFile | null, deviceId: st
 
 export function assertNotLockedByOther(meta: SyncMetaFile | null, deviceId: string) {
   const lock = getActiveOtherDeviceLock(meta, deviceId)
-  if (!lock) return
-  if (lock.action === 'clear') {
+  if (lock) throwBusyRemoteLock(lock.action)
+}
+
+function throwBusyRemoteLock(action: string): never {
+  if (action === 'clear') {
     throw new Error('云端数据正在被另一台设备清空，请等待完成后再试（异常中断的锁将在 5 分钟后自动失效）。')
   }
-  if (lock.action === 'gc') {
+  if (action === 'gc') {
     throw new Error('另一台设备正在清理云端图片，请等待完成后再试（异常中断的锁将在 5 分钟后自动失效）。')
   }
   throw new Error('另一台设备正在同步，请等待完成后再试（异常中断的锁将在 5 分钟后自动失效）。')
+}
+
+export async function withRemoteSyncLock<T>(
+  storage: SyncStorage,
+  action: SyncLockAction,
+  signal: AbortSignal,
+  run: (storage: SyncStorage, signal: AbortSignal, hasLease: () => boolean) => Promise<T>,
+): Promise<T> {
+  return withAbortableScope(signal, async (controller) => {
+    const id = generateSyncId()
+    const ownKeys = new Set<string>()
+    const lease = new AbortController()
+    const expired = new Error('云端操作锁已失效，请重试。')
+    let expiresAt = 0
+    let renewTimer: ReturnType<typeof setTimeout> | undefined
+    let expiryTimer: ReturnType<typeof setTimeout> | undefined
+    let renewal: Promise<string | void> | undefined
+    const hasLease = () => !lease.signal.aborted && Date.now() < expiresAt
+    const loseLease = (err: unknown) => {
+      lease.abort(err)
+      controller.abort(err)
+    }
+    const assertLease = () => {
+      if (!hasLease()) throw expired
+    }
+
+    const renewLease = async (putSignal: AbortSignal) => {
+      const lockedAt = Date.now()
+      if (expiresAt) assertLease()
+      const key = `${LOCK_DIR}/${lockedAt}-${action}-${id}.lock`
+      ownKeys.add(key)
+      await storage.put(key, new Uint8Array(), 'application/octet-stream', putSignal)
+      throwIfAborted(lease.signal)
+      const deadline = lockedAt + LOCK_TTL_MS - LOCK_REFRESH_MS
+      if (Date.now() >= (expiresAt || deadline)) throw expired
+      expiresAt = deadline
+      clearTimeout(expiryTimer)
+      expiryTimer = setTimeout(() => loseLease(expired), expiresAt - Date.now())
+      renewTimer = setTimeout(() => {
+        renewal = renewLease(lease.signal).catch(loseLease)
+      }, LOCK_REFRESH_MS)
+      return key
+    }
+
+    try {
+      // 先公布操作再列举竞争者。续期保留旧标记，避免其他设备在列举与读取之间错过已持有的锁。
+      const key = await renewLease(controller.signal)
+      const checkedAt = Date.now()
+      const keys = await storage.list(LOCK_DIR, controller.signal)
+      if (!keys.includes(key)) throw new Error('云端目录未能立即列出本次操作标记，请检查存储服务后重试。')
+      for (const other of keys) {
+        if (ownKeys.has(other)) continue
+        const match = LOCK_FILE_RE.exec(other)
+        if (!match || checkedAt - Number(match[1]) >= LOCK_TTL_MS) continue
+        const data = await storage.get(other, controller.signal)
+        if (data && (data.length !== 1 || data[0] !== RELEASED_LOCK[0])) throwBusyRemoteLock(match[2])
+      }
+      throwIfAborted(controller.signal)
+      assertLease()
+      const guardedStorage: SyncStorage = {
+        ...storage,
+        async put(key, data, contentType, signal = lease.signal) {
+          assertLease()
+          await storage.put(key, data, contentType, signal)
+        },
+        async delete(key, signal = lease.signal) {
+          assertLease()
+          await storage.delete(key, signal)
+        },
+      }
+      const result = await run(guardedStorage, controller.signal, hasLease)
+      assertLease()
+      return result
+    } finally {
+      clearTimeout(renewTimer)
+      clearTimeout(expiryTimer)
+      lease.abort()
+      await renewal
+      const cleanup = new AbortController()
+      const timer = setTimeout(() => cleanup.abort(), 10_000)
+      // 对象保留策略可能拒绝删除，允许用已释放标记结束本次操作。
+      await Promise.all(Array.from(ownKeys, (key) =>
+        storage.delete(key, cleanup.signal)
+          .catch(() => storage.put(key, RELEASED_LOCK, 'application/octet-stream', cleanup.signal))
+          .catch((err) => console.warn('释放云端操作标记失败', err)),
+      )).finally(() => clearTimeout(timer))
+    }
+  })
 }
 
 export async function readRemoteMeta(storage: SyncStorage, signal?: AbortSignal): Promise<SyncMetaFile | null> {
@@ -109,10 +206,10 @@ export async function releaseRemoteMetaLock(
   await putRemoteMeta(storage, unlockedMeta).catch((err) => console.warn(warnLabel, err))
 }
 
-async function withAbortableScope(
+async function withAbortableScope<T>(
   signal: AbortSignal,
-  run: (controller: AbortController) => Promise<void>,
-): Promise<void> {
+  run: (controller: AbortController) => Promise<T>,
+): Promise<T> {
   const controller = new AbortController()
   const forwardAbort = () => controller.abort(signal.reason)
   if (signal.aborted) {
@@ -121,7 +218,7 @@ async function withAbortableScope(
   }
   signal.addEventListener('abort', forwardAbort, { once: true })
   try {
-    await run(controller)
+    return await run(controller)
   } finally {
     signal.removeEventListener('abort', forwardAbort)
   }
