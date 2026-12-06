@@ -2,6 +2,8 @@ import { invoke, isTauri as detectTauri } from '@tauri-apps/api/core'
 import { openUrl } from '@tauri-apps/plugin-opener'
 
 export const isTauri = detectTauri()
+export const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform)
+export const isIOS = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
 
 /** 客户端自绘标题栏的高度（src/components/TitleBar.tsx），页面经 `--safe-area-top` 让出；网页版为 0 */
 export const TITLEBAR_HEIGHT = isTauri ? 32 : 0
@@ -53,8 +55,8 @@ export async function apiFetch(input: string | URL, init: RequestInit = {}): Pro
     throw signal?.aborted ? abortReason(signal) : new FetchConnectError(String(err))
   })
 
-  // 这些状态码不允许带响应体，Response 构造时传入响应体会报错
-  const nullBody = [204, 205, 304].includes(head.status)
+  // 这些状态码和 HEAD 响应不允许带响应体，立即结束底层连接避免滞留
+  const nullBody = req.method === 'HEAD' || [204, 205, 304].includes(head.status)
   if (nullBody) {
     settle()
     cancel()

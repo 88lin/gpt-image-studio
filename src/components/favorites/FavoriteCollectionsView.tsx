@@ -1,31 +1,34 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
-import type { TaskRecord, FavoriteCollection } from '../../types'
-import {
-  deleteFavoriteCollection,
-  renameFavoriteCollection,
-  useStore,
-} from '../../store'
+import { useCallback, useMemo, useRef } from 'react'
+import { useStore } from '../../store'
 import { ALL_FAVORITES_COLLECTION_ID } from '../../lib/favoriteState'
 import { getPageScrollTop } from '../../lib/pageScroll'
 import { useDragSelect } from '../../hooks/useDragSelect'
 import { FavoriteIcon } from '../icons'
 import { FavoriteCollectionOverviewCard } from './FavoriteCollectionOverviewCard'
 import { getCollectionTasks, getLatestCoverTask, type CollectionCard } from './favoriteUtils'
+import { useFavoriteCollectionActions } from './useFavoriteCollectionActions'
 
 export function FavoriteCollectionsView() {
   const tasks = useStore((s) => s.tasks)
   const collections = useStore((s) => s.favoriteCollections)
   const defaultFavoriteCollectionId = useStore((s) => s.defaultFavoriteCollectionId)
-  const setDefaultFavoriteCollectionId = useStore((s) => s.setDefaultFavoriteCollectionId)
   const searchQuery = useStore((s) => s.searchQuery)
   const setActiveFavoriteCollectionId = useStore((s) => s.setActiveFavoriteCollectionId)
-  const setConfirmDialog = useStore((s) => s.setConfirmDialog)
   const selectedFavoriteCollectionIds = useStore((s) => s.selectedFavoriteCollectionIds)
   const setSelectedFavoriteCollectionIds = useStore((s) => s.setSelectedFavoriteCollectionIds)
   const toggleFavoriteCollectionSelection = useStore((s) => s.toggleFavoriteCollectionSelection)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [editingName, setEditingName] = useState('')
   const suppressClickUntilRef = useRef(0)
+
+  const {
+    editingId,
+    editingName,
+    setEditingName,
+    startRename,
+    confirmRename,
+    handleRenameKeyDown,
+    handleDelete,
+    handleSetDefault,
+  } = useFavoriteCollectionActions()
 
   const cards = useMemo<CollectionCard[]>(() => {
     const allTasks = getCollectionTasks(ALL_FAVORITES_COLLECTION_ID, tasks, defaultFavoriteCollectionId)
@@ -43,7 +46,7 @@ export function FavoriteCollectionsView() {
   const filteredCards = useMemo(() => {
     if (!searchQuery.trim()) return cards
     const lowerQuery = searchQuery.toLowerCase()
-    return cards.filter(c => c.name.toLowerCase().includes(lowerQuery))
+    return cards.filter((c) => c.name.toLowerCase().includes(lowerQuery))
   }, [cards, searchQuery])
 
   const handleCollectionSelectionChange = useCallback((ids: string[]) => {
@@ -61,70 +64,11 @@ export function FavoriteCollectionsView() {
     },
   })
 
-  const startRename = (e: React.MouseEvent, collection: FavoriteCollection) => {
-    e.preventDefault()
-    e.stopPropagation()
-    setEditingId(collection.id)
-    setEditingName(collection.name)
-  }
-
-  const confirmRename = () => {
-    if (editingId && editingName.trim()) renameFavoriteCollection(editingId, editingName.trim())
-    setEditingId(null)
-    setEditingName('')
-  }
-
-  const handleRenameKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      confirmRename()
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      setEditingId(null)
-      setEditingName('')
-    }
-  }
-
-  const handleDelete = (collection: FavoriteCollection, collectionTasks: TaskRecord[]) => {
-    if (collections.length <= 1) return
-    const imageCount = new Set(collectionTasks.flatMap((task) => task.outputImages || [])).size
-    setConfirmDialog({
-      title: '删除收藏夹',
-      message: `确定要删除收藏夹「${collection.name}」吗？`,
-      checkbox: imageCount > 0
-        ? {
-            label: `同时删除收藏夹中的图片（${imageCount} 张）`,
-            tone: 'danger',
-          }
-        : undefined,
-      action: (deleteImages = false) => {
-        void deleteFavoriteCollection(collection.id, deleteImages)
-      },
-    })
-  }
-
-  const handleSetDefault = (collection: FavoriteCollection) => {
-    if (collection.id === defaultFavoriteCollectionId) {
-      setDefaultFavoriteCollectionId(null)
-      return
-    }
-    const current = collections.find((item) => item.id === defaultFavoriteCollectionId)
-    if (!current) {
-      setDefaultFavoriteCollectionId(collection.id)
-      return
-    }
-    setConfirmDialog({
-      title: '修改默认收藏夹',
-      message: `确定要将默认收藏夹从「${current.name}」改为「${collection.name}」吗？`,
-      action: () => setDefaultFavoriteCollectionId(collection.id),
-    })
-  }
-
   return (
     <div data-favorite-collections-root className="relative min-h-[50vh]">
       {filteredCards.length === 0 ? (
-        <div className="py-32 text-center text-gray-400 dark:text-gray-500">
-          <FavoriteIcon className="mx-auto mb-4 h-12 w-12 text-gray-300 dark:text-gray-600" />
+        <div className="py-32 text-center text-fg-faint">
+          <FavoriteIcon className="mx-auto mb-4 h-12 w-12 text-fg-disabled" />
           <p className="text-sm">{cards.length === 0 ? '还没有收藏的图片' : '没有找到匹配的收藏夹'}</p>
         </div>
       ) : (

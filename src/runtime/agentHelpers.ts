@@ -1,5 +1,5 @@
 import type { AgentConversation, AgentRound, ApiProfile, AppSettings, ResponsesOutputItem, TaskRecord } from '../types'
-import { useStore, genId } from '../store/state'
+import { useStore, genId, preparingAgentConversations } from '../store/state'
 import { getPersistableTask, putTask } from '../store/persistence'
 import { updateTaskInStore } from '../store/helpers'
 import { stopTaskRequest } from './asyncRecovery'
@@ -18,7 +18,7 @@ export const agentRuntime = {
   agentRecoveryContinuations: new Set<string>(),
   queuedAgentRecoveries: new Map<string, Set<string>>(),
   deletedActiveAgentTasks: new Map<string, { task: TaskRecord; controller: AbortController }>(),
-  preparingAgentConversations: new Map<string, Set<string>>(),
+  preparingAgentConversations,
 }
 
 const AGENT_RECOVERY_PAUSE_ERROR = 'AgentRecoveryPauseError'
@@ -283,18 +283,6 @@ export async function resolveAgentReferenceImages(
     sourceUrls.push(state.imageSourceUrls[id] ?? null)
   }
   return { imageIds, dataUrls, sourceUrls, referenceIds }
-}
-
-export function parseSingleImageCallArguments(args: string) {
-  try {
-    const parsed = JSON.parse(args) as Record<string, unknown>
-    const prompt = typeof parsed.prompt === 'string' ? parsed.prompt.trim() : ''
-    if (!prompt) return null
-    const id = typeof parsed.id === 'string' && parsed.id.trim() ? parsed.id.trim() : 'image'
-    return { id, prompt }
-  } catch {
-    return null
-  }
 }
 
 export function scrubAgentOutputPayloadsForDeletedTasks(deletedTasks: TaskRecord[]) {

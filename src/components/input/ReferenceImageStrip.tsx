@@ -5,6 +5,8 @@ import { getImageComments } from '../../lib/promptImageMentions'
 import { createMaskPreviewDataUrl } from '../../lib/canvasImage'
 import { getSafeBoundingClientRect } from '../../lib/domRect'
 import { CommentBadge } from '../CommentMarks'
+import { CloseIcon, EyeIcon, TrashIcon } from '../icons'
+import { TooltipButton } from '../TooltipButton'
 import ButtonTooltip from './buttonTooltip'
 import MarkupOverlay from './markupOverlay'
 
@@ -359,7 +361,7 @@ export default function ReferenceImageStrip({
           className={`relative w-[52px] h-[52px] rounded-xl overflow-hidden shadow-sm cursor-grab active:cursor-grabbing select-none ${overLimit || maskUnavailable ? 'grayscale opacity-40' : ''} ${
             isMaskTarget || commentCount > 0 || img.markupImageId
               ? 'border-2 border-blue-500'
-              : 'border border-gray-200 dark:border-white/[0.08]'
+              : 'border border-line'
           }`}
           onClick={() => {
             if (suppressImageClickRef.current) return
@@ -377,48 +379,43 @@ export default function ReferenceImageStrip({
           )}
           {img.markupImageId && <MarkupOverlay key={img.markupImageId} imageId={img.markupImageId} />}
           {isMaskTarget && (
-            <span className="absolute left-1 top-1 rounded bg-blue-500/90 px-1.5 py-0.5 text-[8px] leading-none text-white font-bold tracking-wider backdrop-blur-sm z-10 pointer-events-none">
+            <span className="img-tag-badge">
               MASK
             </span>
           )}
           {commentCount > 0 && <CommentBadge count={commentCount} className={isMaskTarget ? 'left-1 top-[18px]' : 'left-1 top-1'} />}
-          <span className="absolute bottom-1 left-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 text-[9px] font-semibold text-white backdrop-blur-sm z-10 pointer-events-none">
+          <span className="absolute bottom-1 left-1 flex h-4 w-4 items-center justify-center rounded-full bg-scrim text-[9px] font-semibold text-white backdrop-blur-sm z-10 pointer-events-none">
             {idx + 1}
           </span>
           <button
-            className="absolute inset-0 w-full h-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer z-20 focus:outline-none border-none"
+            className="absolute inset-0 w-full h-full bg-scrim opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer z-20 focus:outline-none border-none"
             onClick={(e) => {
               e.stopPropagation()
               if (suppressImageClickRef.current) return
               setLightboxImageId(img.id, inputImages.map((i) => i.id), prompt, Object.fromEntries(inputImages.map((i) => [i.id, i.markupImageId])), { type: 'input' })
             }}
-            title="查看"
             aria-label="查看参考图"
           >
-            <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.25 12s3.5-6 9.75-6 9.75 6 9.75 6-3.5 6-9.75 6S2.25 12 2.25 12z" />
-              <circle cx="12" cy="12" r="2.75" strokeWidth={2} />
-            </svg>
+            <EyeIcon className="w-5 h-5 text-white" />
           </button>
         </div>
         {!isMaskTarget && (
           <span
-            className="absolute right-0 top-0 flex h-5 w-5 translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-red-500 text-white opacity-0 shadow-md transition-opacity hover:bg-red-600 group-hover:opacity-100 z-30"
+            className="absolute right-0 top-0 flex h-5 w-5 translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full btn-danger opacity-0 shadow-md transition-opacity group-hover:opacity-100 z-30"
             onClick={(e) => {
               e.stopPropagation()
               removeInputImage(idx)
             }}
           >
-            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
-            </svg>
+            <CloseIcon className="w-3 h-3" strokeWidth={2.5} />
           </span>
         )}
       </div>
     )
   }
   const clearAllButton = (
-    <button
+    <TooltipButton
+      tooltip={maskTargetImage ? '清空遮罩主图、参考图和遮罩' : '清空全部参考图'}
       onClick={() =>
         setConfirmDialog({
           title: maskTargetImage ? '清空全部输入图' : '清空参考图',
@@ -428,14 +425,11 @@ export default function ReferenceImageStrip({
           action: () => clearInputImages(),
         })
       }
-      className="w-[52px] h-[52px] rounded-xl border border-dashed border-gray-300 dark:border-white/[0.08] flex flex-col items-center justify-center gap-0.5 text-gray-400 dark:text-gray-500 hover:text-red-600 hover:border-red-300 hover:bg-red-500/[0.1] dark:hover:bg-red-500/[0.16] transition-all cursor-pointer flex-shrink-0"
-      title={maskTargetImage ? '清空遮罩主图、参考图和遮罩' : '清空全部参考图'}
+      className="w-[52px] h-[52px] rounded-xl border border-dashed border-gray-300 dark:border-white/[0.08] flex flex-col items-center justify-center gap-0.5 text-fg-faint hover:text-tone-red hover:border-red-300 hover:bg-danger-hover transition-all cursor-pointer flex-shrink-0"
     >
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-      </svg>
+      <TrashIcon className="w-4 h-4" />
       <span className="text-[8px] leading-none">{maskTargetImage ? '清空全部' : '清空'}</span>
-    </button>
+    </TooltipButton>
   )
 
   if (!inputImages.length) return null
@@ -475,7 +469,7 @@ export default function ReferenceImageStrip({
         </div>
       </div>
       {mobileCollapsed && (
-        <div className="text-xs text-gray-400 dark:text-gray-500 mb-2 ml-1">
+        <div className="text-xs text-fg-faint mb-2 ml-1">
           {maskDraft ? `1 张遮罩主图 · ${referenceImages.length} 张参考图` : `${inputImages.length} 张参考图`}
         </div>
       )}

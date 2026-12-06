@@ -1,6 +1,6 @@
 import type { SettingsTab } from '../../store'
 import { isTauri } from '../../lib/platform'
-import { SparklesIcon } from '../icons'
+import { CloudSyncIcon, DatabaseIcon, InfoCircleIcon, SparklesIcon } from '../icons'
 
 const SETTINGS_TABS = [
   {
@@ -44,20 +44,18 @@ const SETTINGS_TABS = [
     ),
   },
   {
-    id: 'data', label: '数据管理',
+    id: 'sync', label: '云同步',
     icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
-      </svg>
+      <CloudSyncIcon className="w-4 h-4" />
     ),
   },
   {
+    id: 'data', label: '数据管理',
+    icon: <DatabaseIcon className="w-4 h-4" />,
+  },
+  {
     id: 'about', label: '关于',
-    icon: (
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-      </svg>
-    ),
+    icon: <InfoCircleIcon className="w-4 h-4" />,
   },
 ] as const
 
@@ -68,13 +66,13 @@ interface SettingsNavigationProps {
 
 export default function SettingsNavigation({ activeTab, onChange }: SettingsNavigationProps) {
   return (
-    <div className="w-full sm:w-48 shrink-0 flex flex-col border-b sm:border-b-0 sm:border-r border-gray-100 dark:border-white/[0.08] bg-gray-50/50 dark:bg-white/[0.02]">
+    <div className="w-full sm:w-48 shrink-0 flex flex-col border-b sm:border-b-0 sm:border-r border-line bg-fill-subtle">
       <nav className="flex-1 overflow-x-auto sm:overflow-y-auto custom-scrollbar p-3 space-x-1 sm:space-x-0 sm:space-y-1 flex sm:flex-col">
         {SETTINGS_TABS.filter((tab) => tab.id !== 'skill' || isTauri).map((tab) => (
           <button
             key={tab.id}
             onClick={() => onChange(tab.id)}
-            className={`whitespace-nowrap flex-shrink-0 flex items-center gap-2.5 px-3 py-2.5 text-sm rounded-xl transition-colors ${activeTab === tab.id ? 'bg-white dark:bg-white/[0.08] shadow-sm text-blue-600 dark:text-blue-400 font-medium' : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100/80 dark:hover:bg-white/[0.04]'}`}
+            className={`whitespace-nowrap flex-shrink-0 flex items-center gap-2.5 px-3 py-2.5 text-sm rounded-xl transition-colors ${activeTab === tab.id ? 'raised text-tone-blue font-medium' : 'text-fg-secondary hover:bg-fill'}`}
           >
             {tab.icon}
             {tab.label}

@@ -3,9 +3,10 @@ import { createPortal } from 'react-dom'
 import { getAppLayer, getTopDialog } from '../lib/dialogLayers'
 import { useStore, addImageFromUrl } from '../store'
 import { canCopyImageToClipboard, copyImageSourceToClipboard, getClipboardFailureMessage } from '../lib/clipboard'
-import { downloadImageEntriesAsZip, downloadImageIds, formatExportFileTime, getDownloadErrorMessage, getImageZipEntries, withSaveLocation } from '../lib/downloadImages'
+import { downloadImageEntriesAsZip, downloadImageIds, formatExportFileTime, getDownloadErrorMessage, getImageZipEntries, notifyDownloadResult } from '../lib/downloadImages'
 import { suppressGlobalClicks } from '../lib/clickSuppression'
 import { ensureImageCached } from '../lib/imageCache'
+import { isIOS } from '../lib/platform'
 import { CopyIcon, DownloadIcon, EditIcon } from './icons'
 
 export default function ImageContextMenu() {
@@ -27,7 +28,6 @@ export default function ImageContextMenu() {
         if (!imgTarget.src) return
 
         // iOS 触控设备上，放行原生长按菜单（以支持原生保存图片）
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
         const isTouch = window.matchMedia('(pointer: coarse)').matches
         if (isIOS && isTouch) return
 
@@ -127,12 +127,7 @@ export default function ImageContextMenu() {
       }
 
       const result = await downloadImageIds([imageId || src], fileNameBase)
-      if (result.canceled) return
-      if (result.successCount === 0) {
-        showToast(getDownloadErrorMessage(result.error), 'error')
-      } else {
-        showToast(withSaveLocation('下载成功', result.location), 'success')
-      }
+      notifyDownloadResult(result, showToast, '下载成功')
     } catch (err) {
       console.error(err)
       showToast(getDownloadErrorMessage(err), 'error')
@@ -163,14 +158,7 @@ export default function ImageContextMenu() {
       const result = settings.zipDownloadRoutes.includes('image-context-menu-all')
         ? await downloadImageEntriesAsZip(getImageZipEntries(outputImageIds, fileNameBase), fileNameBase)
         : await downloadImageIds(outputImageIds, fileNameBase)
-      if (result.canceled) return
-      if (result.successCount === 0) {
-        showToast(getDownloadErrorMessage(result.error), 'error')
-      } else if (result.failCount > 0) {
-        showToast(`部分下载失败：成功 ${result.successCount}，失败 ${result.failCount}`, 'error')
-      } else {
-        showToast(withSaveLocation(result.successCount > 1 ? `下载成功：${result.successCount} 张图片` : '下载成功', result.location), 'success')
-      }
+      notifyDownloadResult(result, showToast)
     } catch (err) {
       console.error(err)
       showToast(getDownloadErrorMessage(err), 'error')
@@ -212,14 +200,14 @@ export default function ImageContextMenu() {
   return createPortal(
     <div
       ref={menuRef}
-      className="fixed z-[9999] bg-white dark:bg-gray-800 rounded-lg shadow-xl border border-gray-100 dark:border-gray-700 py-1 w-[120px] overflow-hidden animate-fade-in"
+      className="fixed z-[9999] bg-popover rounded-lg shadow-xl border border-line py-1 w-[120px] overflow-hidden animate-fade-in"
       style={{ left, top }}
       onContextMenu={(e) => e.preventDefault()}
     >
       {menuInfo.canCopyImage && (
         <button
           onClick={handleCopy}
-          className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-2 transition-colors"
+          className="w-full px-4 py-2 text-left text-sm text-fg-body hover:bg-fill flex items-center gap-2 transition-colors"
         >
           <CopyIcon className="w-4 h-4 flex-shrink-0" />
           复制
@@ -227,7 +215,7 @@ export default function ImageContextMenu() {
       )}
       <button
         onClick={handleDownload}
-        className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-2 transition-colors"
+        className="w-full px-4 py-2 text-left text-sm text-fg-body hover:bg-fill flex items-center gap-2 transition-colors"
       >
         <DownloadIcon className="w-4 h-4 flex-shrink-0" />
         下载
@@ -235,7 +223,7 @@ export default function ImageContextMenu() {
       {showDownloadAll && (
         <button
           onClick={handleDownloadAll}
-          className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-2 transition-colors"
+          className="w-full px-4 py-2 text-left text-sm text-fg-body hover:bg-fill flex items-center gap-2 transition-colors"
         >
           <DownloadIcon className="w-4 h-4 flex-shrink-0" />
           下载全部
@@ -243,7 +231,7 @@ export default function ImageContextMenu() {
       )}
       <button
         onClick={handleEdit}
-        className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-2 transition-colors"
+        className="w-full px-4 py-2 text-left text-sm text-fg-body hover:bg-fill flex items-center gap-2 transition-colors"
       >
         <EditIcon className="w-4 h-4 flex-shrink-0" />
         编辑

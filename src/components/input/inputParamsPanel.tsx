@@ -1,141 +1,84 @@
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react'
+import { useCallback, useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import type { ApiProfile, BatchPromptMode, TaskParams } from '../../types'
 import { stopBatchPrompts, useStore } from '../../store'
-import { DEFAULT_BATCH_PROMPT_CONCURRENCY, normalizeBatchPromptConcurrency } from '../../lib/batchPrompts'
+import { DEFAULT_BATCH_PROMPT_CONCURRENCY } from '../../lib/batchPrompts'
 import { isTauri } from '../../lib/platform'
 import { getImageParameterPatch, supportsResponsesApi, type resolveImageSpec } from '../../domain/image'
 import type { ApiProfileModelGroup } from '../../providers/profileConfig'
 import { useHintTooltip } from '../../hooks/useHintTooltip'
 import { dismissAllTooltips } from '../../lib/tooltipDismiss'
+import { BoundedNumberInput } from '../BoundedNumberInput'
 import Select from '../Select'
+import { Switch } from '../Switch'
 import ModelPicker from './ModelPicker'
 import ButtonTooltip from './buttonTooltip'
 import ParamPopoverChip, { CHIP_BASE_CLASS, CHIP_IDLE_CLASS } from './paramPopoverChip'
 import NumberParamInput, { useNumberParam } from './NumberParamInput'
 
 const CHIP_CLASS = `${CHIP_BASE_CLASS} ${CHIP_IDLE_CLASS}`
-const CHIP_DISABLED_CLASS = 'h-8 px-3.5 rounded-full bg-black/[0.03] dark:bg-white/[0.04] opacity-50 cursor-not-allowed text-xs text-gray-700 dark:text-gray-200'
+const CHIP_DISABLED_CLASS = 'h-8 px-3.5 rounded-full bg-fill-subtle opacity-50 cursor-not-allowed text-xs text-fg-body'
 // 与下拉框同高，开关行和下拉框行的间距保持一致
 const ROW_CLASS = 'relative flex min-h-[30px] items-center justify-between gap-3'
-const ROW_LABEL_CLASS = 'text-gray-500 dark:text-gray-400'
-const CONTROL_DISABLED_CLASS = 'px-3 py-1.5 rounded-xl border border-transparent bg-black/[0.04] dark:bg-white/[0.04] opacity-50 cursor-not-allowed text-xs transition-all duration-200'
+const ROW_LABEL_CLASS = 'text-fg-muted'
+const CONTROL_DISABLED_CLASS = 'px-3 py-1.5 rounded-xl border border-transparent bg-fill opacity-50 cursor-not-allowed text-xs transition-all duration-200'
 
-const SELECT_CLASS = 'px-3 py-1.5 rounded-xl border border-transparent bg-black/[0.04] dark:bg-white/[0.06] hover:bg-black/[0.07] dark:hover:bg-white/[0.1] text-xs transition-all duration-200'
+const SELECT_CLASS = 'px-3 py-1.5 rounded-xl border border-transparent bg-fill hover:bg-fill-hover text-xs transition-all duration-200'
 
-function ParameterSelect({ disabledReason, ...props }: ComponentProps<typeof Select> & { disabledReason?: string }) {
-  const hint = useHintTooltip({ enabled: () => Boolean(disabledReason) })
+function HintBox({
+  hint,
+  className,
+  focusable = false,
+  clickToShow = true,
+  children,
+}: {
+  hint?: string
+  className: string
+  focusable?: boolean
+  clickToShow?: boolean
+  children: ReactNode | ((onMenuOpenChange: (open: boolean) => void) => ReactNode)
+}) {
+  const tooltip = useHintTooltip({ enabled: () => Boolean(hint) })
+  const onMenuOpenChange = useCallback((open: boolean) => {
+    if (open) tooltip.hide()
+  }, [tooltip.hide])
+  useEffect(() => {
+    if (!hint) tooltip.hide()
+  }, [hint, tooltip.hide])
+  const content = typeof children === 'function' ? children(onMenuOpenChange) : children
+  if (!hint) return <div className={className}>{content}</div>
   return (
     <div
-      className="relative max-sm:flex-auto sm:shrink-0"
-      onMouseEnter={hint.show}
-      onMouseLeave={hint.hide}
-      onTouchStart={hint.startTouch}
-      onTouchEnd={hint.clearTimer}
-      onTouchCancel={hint.hide}
-      onClick={disabledReason ? hint.show : undefined}
-      onFocus={hint.show}
-      onBlur={hint.hide}
-      tabIndex={disabledReason ? 0 : undefined}
+      className={className}
+      onMouseEnter={tooltip.show}
+      onMouseLeave={tooltip.hide}
+      onTouchStart={tooltip.startTouch}
+      onTouchEnd={tooltip.clearTimer}
+      onTouchCancel={tooltip.hide}
+      onClick={clickToShow ? tooltip.show : undefined}
+      onFocus={focusable ? tooltip.show : undefined}
+      onBlur={focusable ? tooltip.hide : undefined}
+      tabIndex={focusable ? 0 : undefined}
     >
-      <Select {...props} disabled={Boolean(disabledReason)} className={disabledReason ? CHIP_DISABLED_CLASS : CHIP_CLASS} />
-      <ButtonTooltip visible={hint.visible} text={disabledReason} />
+      {content}
+      <ButtonTooltip visible={tooltip.visible} text={hint} />
     </div>
+  )
+}
+
+function ParameterSelect({ disabledReason, ...props }: ComponentProps<typeof Select> & { disabledReason?: string }) {
+  return (
+    <HintBox hint={disabledReason} focusable={Boolean(disabledReason)} clickToShow={Boolean(disabledReason)} className="relative max-sm:flex-auto sm:shrink-0">
+      <Select {...props} disabled={Boolean(disabledReason)} className={disabledReason ? CHIP_DISABLED_CLASS : CHIP_CLASS} />
+    </HintBox>
   )
 }
 
 function ImageSearchToggle({ label, hint: hintText, checked, reason, onToggle }: { label: string; hint: string; checked: boolean; reason?: string; onToggle: () => void }) {
-  const hint = useHintTooltip()
   return (
-    <div
-      className={ROW_CLASS}
-      onMouseEnter={hint.show}
-      onMouseLeave={hint.hide}
-      onTouchStart={hint.startTouch}
-      onTouchEnd={hint.clearTimer}
-      onTouchCancel={hint.hide}
-      onClick={reason ? hint.show : undefined}
-      onFocus={hint.show}
-      onBlur={hint.hide}
-      tabIndex={reason ? 0 : undefined}
-    >
+    <HintBox hint={reason ?? hintText} focusable={Boolean(reason)} clickToShow={Boolean(reason)} className={ROW_CLASS}>
       <span className={ROW_LABEL_CLASS}>{label}</span>
-      <Switch label={label} checked={checked} disabled={Boolean(reason)} onToggle={onToggle} />
-      <ButtonTooltip
-        visible={hint.visible}
-        text={reason ?? hintText}
-      />
-    </div>
-  )
-}
-
-function Switch({ checked, disabled, label, onToggle }: { checked: boolean; disabled?: boolean; label: string; onToggle: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      disabled={disabled}
-      className={`relative inline-flex h-4 w-7 flex-shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${checked ? 'bg-blue-500' : 'bg-gray-300 dark:bg-gray-600'}`}
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-    >
-      <span className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform ${checked ? 'translate-x-[14px]' : 'translate-x-[2px]'}`} />
-    </button>
-  )
-}
-
-/** 输入为空或无效时保留原值 */
-function parseConcurrency(input: string, fallback: number) {
-  const parsed = Number(input)
-  return input.trim() && Number.isFinite(parsed) ? normalizeBatchPromptConcurrency(parsed) : fallback
-}
-
-/** 并发数输入框：随弹层挂载，打开时从已保存的值初始化，聚焦输入时实时提示过高的并发数 */
-function ConcurrencyInput({ value, disabled, onCommit }: { value: number; disabled: boolean; onCommit: (value: number) => void }) {
-  const [input, setInput] = useState(String(value))
-  const [focused, setFocused] = useState(false)
-  const latestRef = useRef({ input, value, onCommit })
-  latestRef.current = { input, value, onCommit }
-
-  // 直接关闭弹层时输入框被卸载而不会触发 blur，卸载时补一次提交
-  useEffect(() => () => {
-    const latest = latestRef.current
-    const next = parseConcurrency(latest.input, latest.value)
-    if (next !== latest.value) latest.onCommit(next)
-  }, [])
-
-  const commit = () => {
-    const next = parseConcurrency(input, value)
-    setInput(String(next))
-    if (next !== value) onCommit(next)
-  }
-
-  return (
-    <>
-      <input
-        aria-label="并发数"
-        value={input}
-        onChange={(e) => setInput(e.target.value)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => {
-          setFocused(false)
-          commit()
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur()
-        }}
-        disabled={disabled}
-        type="number"
-        min={1}
-        className={`w-28 px-3 py-1.5 rounded-xl border border-transparent focus:border-blue-300 dark:focus:border-blue-500/50 focus:outline-none text-xs transition-all duration-200 ${
-          disabled ? 'bg-black/[0.03] dark:bg-white/[0.04] opacity-50 cursor-not-allowed' : 'bg-black/[0.04] dark:bg-white/[0.06]'
-        }`}
-      />
-      <ButtonTooltip
-        visible={focused && Number(input) > DEFAULT_BATCH_PROMPT_CONCURRENCY}
-        text={`并发数超过 ${DEFAULT_BATCH_PROMPT_CONCURRENCY} 可能导致${isTauri ? '客户端' : '浏览器'}卡顿或触发服务商限流`}
-      />
-    </>
+      <Switch label={label} checked={checked} disabled={Boolean(reason)} onChange={() => onToggle()} />
+    </HintBox>
   )
 }
 
@@ -146,7 +89,7 @@ function FrameInput({ label, field, spec }: {
 }) {
   const param = useNumberParam(spec, field)
   const [focused, setFocused] = useState(false)
-  const reason = param.reason ?? (param.atLimit ? `${label}最大为 ${param.control.max}` : undefined)
+  const reason = param.input.trim() ? param.reason : undefined
   return (
     <>
       <NumberParamInput
@@ -155,9 +98,9 @@ function FrameInput({ label, field, spec }: {
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         blurOnEnter
-        className="w-28 px-3 py-1.5 rounded-xl border border-transparent bg-black/[0.04] dark:bg-white/[0.06] focus:border-blue-300 dark:focus:border-blue-500/50 focus:outline-none text-xs transition-all duration-200"
+        className="input-field w-28 px-3 py-1.5 text-xs transition-all duration-200"
       />
-      <ButtonTooltip visible={focused} text={param.input.trim() ? reason : undefined} />
+      <ButtonTooltip visible={focused && Boolean(reason)} text={reason} />
     </>
   )
 }
@@ -194,8 +137,7 @@ export default function InputParamsPanel({
   const count = useNumberParam(spec, 'n', agentAutoImageCount)
   const compression = useNumberParam(spec, 'output_compression')
   const compressionReason = compression.control.disabledReason ?? compression.reason
-    ?? (compression.control.allowedValues ? `可选压缩率为 ${compression.control.allowedValues.join('、')}`
-      : compression.atLimit ? `最大压缩率为 ${compression.control.max}` : undefined)
+    ?? (compression.control.allowedValues ? `可选压缩率为 ${compression.control.allowedValues.join('、')}` : undefined)
   const streamConcurrentByN = !agentAutoImageCount && supportsResponsesApi(activeProfile.provider) && activeProfile.streamImages === true
     && Number(count.input) > 1 && spec.output.canSplit
   const nLimitHintText = count.control.disabledReason ?? count.reason
@@ -205,49 +147,32 @@ export default function InputParamsPanel({
   const nLimitHint = useHintTooltip({ autoHideMs: 2000 })
   const streamConcurrentHint = useHintTooltip({ enabled: () => streamConcurrentByN })
   const compressionHint = useHintTooltip()
-  const moderationDisabled = Boolean(parameterControls.moderation.disabledReason)
-  const moderationHint = useHintTooltip({ enabled: () => moderationDisabled })
-  const complexityHint = useHintTooltip({ enabled: () => Boolean(parameterControls.complexity.disabledReason) })
-  const sizeHint = useHintTooltip({ enabled: () => Boolean(parameterControls.size.disabledReason || autoSizeReason) || activeProfile.codexCli })
-  const qualityHint = useHintTooltip({ enabled: () => Boolean(parameterControls.quality.disabledReason) })
-  const transparentOutputHint = useHintTooltip()
-  const onTransparentOutputMenuOpenChange = useCallback((open: boolean) => {
-    if (open) transparentOutputHint.hide()
-  }, [transparentOutputHint.hide])
 
   // 折叠时也展示弹层内每一项的当前值，不支持的参数不显示
   const thinkingReason = parameterControls.thinking_level.disabledReason
-  const thinkingHint = useHintTooltip({ enabled: () => Boolean(thinkingReason) })
   const complexityReason = parameterControls.complexity.disabledReason
   const qualityDisabled = Boolean(parameterControls.quality.disabledReason)
   const formatDisabled = Boolean(parameterControls.output_format.disabledReason)
-  const formatHint = useHintTooltip({ enabled: () => formatDisabled })
+  const moderationDisabled = Boolean(parameterControls.moderation.disabledReason)
+  const sizeHintText = parameterControls.size.disabledReason ?? autoSizeReason
+    ?? (activeProfile.codexCli ? 'Codex CLI 不支持尺寸参数，此处设置仅基于提示词工程' : undefined)
   const thinkingValue = params.thinking_level ?? 'auto'
   const background = params.background ?? 'auto'
+  const backgroundHintText = parameterControls.background.disabledReason ?? parameterControls.background.hint
   const backgroundProps = {
     value: background,
     disabled: Boolean(parameterControls.background.disabledReason),
     options: parameterControls.background.options ?? [],
     onChange: (val: string) => setParams(getImageParameterPatch(params, { background: val as TaskParams['background'] })),
-    onOpenChange: onTransparentOutputMenuOpenChange,
-  }
-  const backgroundHintEvents = {
-    onMouseEnter: transparentOutputHint.show,
-    onMouseLeave: transparentOutputHint.hide,
-    onTouchStart: transparentOutputHint.startTouch,
-    onTouchEnd: transparentOutputHint.clearTimer,
-    onTouchCancel: transparentOutputHint.hide,
-    onClick: transparentOutputHint.show,
   }
   const transparentControl = parameterControls.transparent_output
+  const transparentHintText = transparentControl.disabledReason ?? transparentControl.hint
   const transparentProps = {
     value: String(params.transparent_output),
     onChange: (value: string) => setParams({ transparent_output: value === 'true' }),
     options: transparentControl.options ?? [],
     disabled: Boolean(transparentControl.disabledReason),
-    onOpenChange: onTransparentOutputMenuOpenChange,
   }
-  const backgroundHint = <ButtonTooltip visible={transparentOutputHint.visible} text={parameterControls.background.disabledReason ?? parameterControls.background.hint} />
   const inlineFormat = spec.output.family === 'seedream'
   const inlineTransparent = spec.output.family === 'grok'
   const more = {
@@ -275,7 +200,7 @@ export default function InputParamsPanel({
     more.compression && !parameterControls.output_compression.disabledReason && `压缩 ${compression.input || '默认'}`,
     more.moderation && !moderationDisabled && `审核 ${params.moderation}`,
   ].filter(Boolean).join(' · ')
-  const prefix = (text: string) => <span className="mr-1.5 text-gray-400 dark:text-gray-500">{text}</span>
+  const prefix = (text: string) => <span className="mr-1.5 text-fg-faint">{text}</span>
 
   const batchSummary = batchProgress
     ? `${batchProgress.finished}/${batchProgress.total}`
@@ -314,15 +239,7 @@ export default function InputParamsPanel({
         </>
       )}
       {spec.sizePolicy.mode !== 'aspect-ratio' && (
-        <div
-          className="relative max-sm:flex-auto sm:shrink-0"
-          onMouseEnter={sizeHint.show}
-          onMouseLeave={sizeHint.hide}
-          onTouchStart={sizeHint.startTouch}
-          onTouchEnd={sizeHint.clearTimer}
-          onTouchCancel={sizeHint.hide}
-          onClick={sizeHint.show}
-        >
+        <HintBox hint={sizeHintText} className="relative max-sm:flex-auto sm:shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -335,22 +252,10 @@ export default function InputParamsPanel({
             {prefix('尺寸')}
             <span className="font-mono">{params.size}</span>
           </button>
-          <ButtonTooltip
-            visible={sizeHint.visible}
-            text={parameterControls.size.disabledReason ?? autoSizeReason ?? 'Codex CLI 不支持尺寸参数，此处设置仅基于提示词工程'}
-          />
-        </div>
+        </HintBox>
       )}
       {parameterControls.quality.visible && (
-        <div
-          className="relative max-sm:flex-auto sm:shrink-0"
-          onMouseEnter={qualityHint.show}
-          onMouseLeave={qualityHint.hide}
-          onTouchStart={qualityHint.startTouch}
-          onTouchEnd={qualityHint.clearTimer}
-          onTouchCancel={qualityHint.hide}
-          onClick={qualityHint.show}
-        >
+        <HintBox hint={parameterControls.quality.disabledReason} className="relative max-sm:flex-auto sm:shrink-0">
           <Select
             value={params.quality}
             onChange={(value) => setParams({ quality: value as TaskParams['quality'] })}
@@ -360,11 +265,7 @@ export default function InputParamsPanel({
             menuClassName="min-w-max"
             className={qualityDisabled ? CHIP_DISABLED_CLASS : CHIP_CLASS}
           />
-          <ButtonTooltip
-            visible={qualityDisabled && qualityHint.visible}
-            text={parameterControls.quality.disabledReason}
-          />
-        </div>
+        </HintBox>
       )}
       <label
         className={`relative flex items-center max-sm:flex-auto sm:shrink-0 ${parameterControls.n.disabledReason ? CHIP_DISABLED_CLASS : `${CHIP_CLASS} cursor-text`}`}
@@ -418,10 +319,11 @@ export default function InputParamsPanel({
         />
       )}
       {inlineFormat && parameterControls.background.visible && (
-        <div className="relative max-sm:flex-auto sm:shrink-0" {...backgroundHintEvents}>
-          <Select {...backgroundProps} prefix={prefix('背景')} className={CHIP_CLASS} />
-          {backgroundHint}
-        </div>
+        <HintBox hint={backgroundHintText} className="relative max-sm:flex-auto sm:shrink-0">
+          {(onOpenChange) => (
+            <Select {...backgroundProps} onOpenChange={onOpenChange} prefix={prefix('背景')} className={CHIP_CLASS} />
+          )}
+        </HintBox>
       )}
       {parameterControls.watermark.visible && (
         <ParameterSelect
@@ -433,32 +335,17 @@ export default function InputParamsPanel({
         />
       )}
       {inlineTransparent && transparentControl.visible && (
-        <div
-          className="relative max-sm:flex-auto sm:shrink-0"
-          onMouseEnter={transparentOutputHint.show}
-          onMouseLeave={transparentOutputHint.hide}
-          onTouchStart={transparentOutputHint.startTouch}
-          onTouchEnd={transparentOutputHint.clearTimer}
-          onTouchCancel={transparentOutputHint.hide}
-          onClick={transparentOutputHint.show}
-        >
-          <Select {...transparentProps} prefix={prefix('透明背景')} menuClassName="min-w-max" className={transparentProps.disabled ? CHIP_DISABLED_CLASS : CHIP_CLASS} />
-          <ButtonTooltip visible={transparentOutputHint.visible} text={transparentControl.disabledReason ?? transparentControl.hint} />
-        </div>
+        <HintBox hint={transparentHintText} className="relative max-sm:flex-auto sm:shrink-0">
+          {(onOpenChange) => (
+            <Select {...transparentProps} onOpenChange={onOpenChange} prefix={prefix('透明背景')} menuClassName="min-w-max" className={transparentProps.disabled ? CHIP_DISABLED_CLASS : CHIP_CLASS} />
+          )}
+        </HintBox>
       )}
       {Object.values(more).some(Boolean) && (
         // 按 5rem 参与换行判断，再伸展到摘要全宽：空间不足时先截断摘要，连 5rem 都放不下才换行
         <ParamPopoverChip label="更多" summary={moreSummary} className="sm:basis-20 sm:grow sm:max-w-max">
           {more.thinking && (
-            <div
-              className={ROW_CLASS}
-              onMouseEnter={thinkingHint.show}
-              onMouseLeave={thinkingHint.hide}
-              onTouchStart={thinkingHint.startTouch}
-              onTouchEnd={thinkingHint.clearTimer}
-              onTouchCancel={thinkingHint.hide}
-              onClick={thinkingHint.show}
-            >
+            <HintBox hint={thinkingReason} className={ROW_CLASS}>
               <span className={ROW_LABEL_CLASS}>思考等级</span>
               <div className="w-28">
                 <Select
@@ -469,8 +356,7 @@ export default function InputParamsPanel({
                   className={thinkingReason ? CONTROL_DISABLED_CLASS : SELECT_CLASS}
                 />
               </div>
-              <ButtonTooltip visible={Boolean(thinkingReason) && thinkingHint.visible} text={thinkingReason} />
-            </div>
+            </HintBox>
           )}
           {more.googleSearch && (
             <ImageSearchToggle
@@ -491,35 +377,19 @@ export default function InputParamsPanel({
             />
           )}
           {more.transparent && (
-            <div
-              className={ROW_CLASS}
-              onMouseEnter={transparentOutputHint.show}
-              onMouseLeave={transparentOutputHint.hide}
-              onTouchStart={transparentOutputHint.startTouch}
-              onTouchEnd={transparentOutputHint.clearTimer}
-              onTouchCancel={transparentOutputHint.hide}
-              onClick={transparentOutputHint.show}
-            >
-              <span className={ROW_LABEL_CLASS}>透明背景</span>
-              <div className="w-28">
-                <Select {...transparentProps} className={transparentProps.disabled ? CONTROL_DISABLED_CLASS : SELECT_CLASS} />
-              </div>
-              <ButtonTooltip
-                visible={transparentOutputHint.visible}
-                text={transparentControl.disabledReason ?? transparentControl.hint}
-              />
-            </div>
+            <HintBox hint={transparentHintText} className={ROW_CLASS}>
+              {(onOpenChange) => (
+                <>
+                  <span className={ROW_LABEL_CLASS}>透明背景</span>
+                  <div className="w-28">
+                    <Select {...transparentProps} onOpenChange={onOpenChange} className={transparentProps.disabled ? CONTROL_DISABLED_CLASS : SELECT_CLASS} />
+                  </div>
+                </>
+              )}
+            </HintBox>
           )}
           {more.complexity && (
-            <div
-              className={ROW_CLASS}
-              onMouseEnter={complexityHint.show}
-              onMouseLeave={complexityHint.hide}
-              onTouchStart={complexityHint.startTouch}
-              onTouchEnd={complexityHint.clearTimer}
-              onTouchCancel={complexityHint.hide}
-              onClick={complexityHint.show}
-            >
+            <HintBox hint={complexityReason} className={ROW_CLASS}>
               <span className={ROW_LABEL_CLASS}>复杂度</span>
               <div className="w-28">
                 <Select
@@ -532,22 +402,10 @@ export default function InputParamsPanel({
                   className={complexityReason ? CONTROL_DISABLED_CLASS : SELECT_CLASS}
                 />
               </div>
-              <ButtonTooltip
-                visible={Boolean(complexityReason) && complexityHint.visible}
-                text={complexityReason}
-              />
-            </div>
+            </HintBox>
           )}
           {more.format && (
-            <div
-              className={ROW_CLASS}
-              onMouseEnter={formatHint.show}
-              onMouseLeave={formatHint.hide}
-              onTouchStart={formatHint.startTouch}
-              onTouchEnd={formatHint.clearTimer}
-              onTouchCancel={formatHint.hide}
-              onClick={formatHint.show}
-            >
+            <HintBox hint={parameterControls.output_format.disabledReason} className={ROW_CLASS}>
               <span className={ROW_LABEL_CLASS}>格式</span>
               <div className="w-28">
                 <Select
@@ -561,8 +419,7 @@ export default function InputParamsPanel({
                   className={formatDisabled ? CONTROL_DISABLED_CLASS : SELECT_CLASS}
                 />
               </div>
-              <ButtonTooltip visible={formatDisabled && formatHint.visible} text={parameterControls.output_format.disabledReason} />
-            </div>
+            </HintBox>
           )}
           {more.frameCount && (
             <div className={ROW_CLASS}>
@@ -577,13 +434,16 @@ export default function InputParamsPanel({
             </div>
           )}
           {more.background && (
-            <div className={ROW_CLASS} {...backgroundHintEvents}>
-              <span className={ROW_LABEL_CLASS}>背景</span>
-              <div className="w-28">
-                <Select {...backgroundProps} className={SELECT_CLASS} />
-              </div>
-              {backgroundHint}
-            </div>
+            <HintBox hint={backgroundHintText} className={ROW_CLASS}>
+              {(onOpenChange) => (
+                <>
+                  <span className={ROW_LABEL_CLASS}>背景</span>
+                  <div className="w-28">
+                    <Select {...backgroundProps} onOpenChange={onOpenChange} className={SELECT_CLASS} />
+                  </div>
+                </>
+              )}
+            </HintBox>
           )}
           {more.compression && (
             <div
@@ -603,13 +463,12 @@ export default function InputParamsPanel({
                 param={compression}
                 onFocus={compressionHint.show}
                 onEdit={compressionHint.show}
-                onLimit={compressionHint.show}
                 onBlur={compressionHint.hide}
                 placeholder={parameterControls.output_compression.min !== undefined ? `${parameterControls.output_compression.min}-${parameterControls.output_compression.max}` : undefined}
-                className={`w-28 px-3 py-1.5 rounded-xl border border-transparent focus:border-blue-300 dark:focus:border-blue-500/50 focus:outline-none text-xs transition-all duration-200 ${
+                className={`input-field w-28 px-3 py-1.5 text-xs transition-all duration-200 ${
                   parameterControls.output_compression.disabledReason
-                    ? 'bg-black/[0.03] dark:bg-white/[0.04] opacity-50 cursor-not-allowed'
-                    : 'bg-black/[0.04] dark:bg-white/[0.06]'
+                    ? 'bg-fill-subtle opacity-50 cursor-not-allowed'
+                    : ''
                   }`}
               />
               <ButtonTooltip
@@ -619,15 +478,7 @@ export default function InputParamsPanel({
             </div>
           )}
           {more.moderation && (
-            <div
-              className={ROW_CLASS}
-              onMouseEnter={moderationHint.show}
-              onMouseLeave={moderationHint.hide}
-              onTouchStart={moderationHint.startTouch}
-              onTouchEnd={moderationHint.clearTimer}
-              onTouchCancel={moderationHint.hide}
-              onClick={moderationHint.show}
-            >
+            <HintBox hint={parameterControls.moderation.disabledReason} className={ROW_CLASS}>
               <span className={ROW_LABEL_CLASS}>审核</span>
               <div className="w-28">
                 <Select
@@ -640,11 +491,7 @@ export default function InputParamsPanel({
                   className={moderationDisabled ? CONTROL_DISABLED_CLASS : SELECT_CLASS}
                 />
               </div>
-              <ButtonTooltip
-                visible={moderationDisabled && moderationHint.visible}
-                text={parameterControls.moderation.disabledReason}
-              />
-            </div>
+            </HintBox>
           )}
         </ParamPopoverChip>
       )}
@@ -656,7 +503,7 @@ export default function InputParamsPanel({
               checked={batchEnabled}
               disabled={Boolean(batchProgress)}
               label="多提示词批量提交"
-              onToggle={() => onBatchChange({ batchPromptEnabled: !batchEnabled })}
+              onChange={(checked) => onBatchChange({ batchPromptEnabled: checked })}
             />
           </div>
           {batchEnabled && (
@@ -683,17 +530,25 @@ export default function InputParamsPanel({
                     checked={batchConcurrencyLimited}
                     disabled={Boolean(batchProgress)}
                     label="限制并发数"
-                    onToggle={() => onBatchChange({ batchPromptConcurrencyLimited: !batchConcurrencyLimited })}
+                    onChange={(checked) => onBatchChange({ batchPromptConcurrencyLimited: checked })}
                   />
                 </div>
               )}
               {batchMode === 'concurrent' && batchConcurrencyLimited && (
                 <div className={ROW_CLASS}>
                   <span className={ROW_LABEL_CLASS}>并发数</span>
-                  <ConcurrencyInput
+                  <BoundedNumberInput
+                    label="并发数"
                     value={batchConcurrency}
+                    min={1}
                     disabled={Boolean(batchProgress)}
+                    getWarning={(next) => next > DEFAULT_BATCH_PROMPT_CONCURRENCY
+                      ? `并发数超过 ${DEFAULT_BATCH_PROMPT_CONCURRENCY} 可能导致${isTauri ? '客户端' : '浏览器'}卡顿或触发服务商限流`
+                      : undefined}
                     onCommit={(value) => onBatchChange({ batchPromptConcurrency: value })}
+                    className={`input-field w-28 px-3 py-1.5 text-xs transition-all duration-200 ${
+                      batchProgress ? 'bg-fill-subtle opacity-50 cursor-not-allowed' : ''
+                    }`}
                   />
                 </div>
               )}
@@ -702,7 +557,7 @@ export default function InputParamsPanel({
                   不限制并发时会同时发出全部请求，提示词较多时可能导致{isTauri ? '客户端' : '浏览器'}卡顿甚至崩溃，也容易触发服务商限流。
                 </p>
               )}
-              <p className="text-[11px] leading-relaxed text-gray-400 dark:text-gray-500">
+              <p className="text-[11px] leading-relaxed text-fg-faint">
                 提示词之间空两行分隔，当前共 {batchPromptCount} 条；参考图和参数对每条提示词都生效。
               </p>
             </>
@@ -715,7 +570,7 @@ export default function InputParamsPanel({
               <button
                 type="button"
                 onClick={stopBatchPrompts}
-                className="rounded-xl bg-red-500/[0.12] px-3 py-1.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-500/[0.18] dark:bg-red-500/[0.18] dark:text-red-400/90 dark:hover:bg-red-500/[0.25]"
+                className="btn-danger-soft rounded-xl px-3 py-1.5 text-xs font-medium transition-colors"
               >
                 停止批量
               </button>

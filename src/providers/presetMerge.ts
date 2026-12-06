@@ -1,7 +1,13 @@
 import type { ApiProfile, AppSettings, CustomProviderDefinition, PresetAgentConfig, PresetConfig } from '../types'
 import { hasSameProfileTarget } from '../lib/defaultApiUrl'
 import { isRecord } from '../lib/isRecord'
-import { normalizeSettings } from '../store/settingsSchema'
+import {
+  LOCAL_ONLY_SETTING_KEYS,
+  normalizeSettings,
+  pickSettingFields,
+  stripProfileDefaultFlag,
+  SYNC_PREFERENCE_SETTING_KEYS,
+} from '../store/settingsSchema'
 import { getCustomProviderDedupKey, getCustomProviderIds, mergeImportedCustomProviders, validateCustomProviderIds } from './customProviderSchema'
 import { normalizeDeploymentProfileEntries, normalizePresetAgent, validateDeploymentProviderIds } from './providerImport'
 import { createImportedProfileId, getApiProfileConnectionKey, getApiProfileContentKey, getApiProfileDedupKey, hasOnlyDefaultProfiles } from './profileConfig'
@@ -41,20 +47,38 @@ export function findEquivalentApiProfile(
 export function mergeImportedSettings(
   currentSettings: Partial<AppSettings> | unknown,
   importedSettings: Partial<AppSettings> | unknown,
-  options: { preserveInternalIds?: boolean, keepInitialProfile?: boolean } = {},
+  options: { preserveInternalIds?: boolean, keepInitialProfile?: boolean, importPreferences?: boolean } = {},
 ): AppSettings {
   const current = normalizeSettings(currentSettings)
   if (isRecord(importedSettings)) validateCustomProviderIds(importedSettings.customProviders)
   const normalizedImported = normalizeSettings(importedSettings)
   const imported = normalizeSettings({
     ...normalizedImported,
-    profiles: normalizedImported.profiles.map((profile) => ({
-      ...profile,
-      isDefault: undefined,
-    })),
+    profiles: normalizedImported.profiles.map(stripProfileDefaultFlag),
   })
 
-  if (!options.keepInitialProfile && hasOnlyDefaultProfiles(current)) return imported
+  const rawImported = isRecord(importedSettings) ? importedSettings : {}
+  const pickPresentPreferences = (source: Record<string, unknown>, normalized: AppSettings): Partial<AppSettings> => {
+    const patch: Record<string, unknown> = {}
+    for (const key of SYNC_PREFERENCE_SETTING_KEYS) {
+      if (key === 'activeProfileId' || source[key] === undefined) continue
+      patch[key] = normalized[key]
+    }
+    return patch as Partial<AppSettings>
+  }
+
+  if (!options.keepInitialProfile && hasOnlyDefaultProfiles(current)) {
+    return options.importPreferences
+      ? normalizeSettings({
+          ...current,
+          ...pickPresentPreferences(rawImported, imported),
+          customProviders: imported.customProviders,
+          profiles: imported.profiles,
+          activeProfileId: imported.activeProfileId,
+          ...pickSettingFields(current, LOCAL_ONLY_SETTING_KEYS),
+        })
+      : imported
+  }
 
   const { providers: customProviders, providerIdMap } = mergeImportedCustomProviders(current.customProviders, imported.customProviders)
   const profiles = [...current.profiles]
@@ -74,11 +98,21 @@ export function mergeImportedSettings(
     profiles.push(profile)
   }
 
+  const base = options.importPreferences
+    ? {
+        ...current,
+        ...pickPresentPreferences(rawImported, imported),
+        ...pickSettingFields(current, LOCAL_ONLY_SETTING_KEYS),
+      }
+    : current
+
   return normalizeSettings({
-    ...current,
+    ...base,
     customProviders,
     profiles,
-    activeProfileId: current.activeProfileId,
+    activeProfileId: profiles.some((item) => item.id === current.activeProfileId)
+      ? current.activeProfileId
+      : imported.activeProfileId,
   })
 }
 
@@ -206,7 +240,7 @@ export function mergePresetImportedSettings(
         let id = base
         for (let suffix = 2; usedIds.has(id); suffix++) id = `${base}-${suffix}`
         usedIds.add(id)
-        movedProfiles.set(matched.id, { ...matched, id, isDefault: undefined })
+        movedProfiles.set(matched.id, stripProfileDefaultFlag({ ...matched, id }))
         return importedProfile
       }
     }
@@ -238,7 +272,7 @@ export function mergePresetImportedSettings(
     : [
         ...current.profiles
           .filter((profile) => !removableProfileIds.has(profile.id))
-          .map((profile) => movedProfiles.get(profile.id) ?? nextProfilesById.get(profile.id) ?? (profile.isDefault ? { ...profile, isDefault: undefined } : profile)),
+          .map((profile) => movedProfiles.get(profile.id) ?? nextProfilesById.get(profile.id) ?? stripProfileDefaultFlag(profile)),
         ...nextProfiles.filter((profile) => movedProfiles.has(profile.id) || !currentProfilesById.has(profile.id)),
       ]
   const retainedProviders = current.customProviders

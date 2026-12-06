@@ -73,7 +73,11 @@ fn skill_swap_dirs_follow_real_skills_location() {
     let skills = tmp.path().join(".claude").join("skills");
     fs::create_dir_all(&skills).unwrap();
     let (new, old) = swap_dirs(&skills.join(NAME)).unwrap();
-    let base = fs::canonicalize(&skills).unwrap().parent().unwrap().to_path_buf();
+    let base = fs::canonicalize(&skills)
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_path_buf();
     assert_eq!(new.parent(), Some(base.as_path()));
     assert_eq!(old.parent(), Some(base.as_path()));
     // skills 文件夹还不存在时没有临时文件夹可用

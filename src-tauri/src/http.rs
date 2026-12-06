@@ -13,7 +13,6 @@ use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::State;
 use tokio::sync::watch;
 
-use crate::files::header;
 use crate::proxy::{Proxy, Route};
 
 const CANCELED: &str = "请求已取消";
@@ -143,7 +142,7 @@ fn send_error(err: &reqwest::Error, proxied: bool) -> String {
         kind,
         Some(ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted)
     ) {
-        // 此文案与下一条、兜底文案被 store.ts 的 getApiRequestNetworkErrorHint 按开头匹配，修改需同步
+        // 此文案与下一条、兜底文案被 store/helpers.ts 的 getApiRequestNetworkErrorHint 按开头匹配，修改需同步
         "连接被服务器重置"
     } else if lower.contains("connection closed before message completed") {
         "服务器未返回响应就关闭了连接"
@@ -152,7 +151,7 @@ fn send_error(err: &reqwest::Error, proxied: bool) -> String {
     } else if err.is_redirect() {
         "重定向次数过多"
     } else {
-        // 前端按开头匹配此文案，只对它追加“请求立即失败”提示，修改需同步 store.ts
+        // 前端按开头匹配此文案，只对它追加“请求立即失败”提示，修改需同步 store/helpers.ts
         return format!("无法连接到服务器。{}", detail.note(true));
     };
     format!("{reason}。{}", detail.note(false))
@@ -219,7 +218,7 @@ pub async fn http_send(
     state: State<'_, Requests>,
     proxy: State<'_, Proxy>,
 ) -> Result<Head, String> {
-    let meta = percent_encoding::percent_decode_str(header(&request, "x-meta"))
+    let meta = percent_encoding::percent_decode_str(crate::ipc_header(&request, "x-meta"))
         .decode_utf8()
         .map_err(|_| "请求参数不是合法的 UTF-8".to_string())?;
     let meta: Meta = serde_json::from_str(&meta).map_err(|err| format!("请求参数不合法：{err}"))?;
@@ -336,7 +335,9 @@ mod tests {
 
     impl reqwest::dns::Resolve for FailingDns {
         fn resolve(&self, _: reqwest::dns::Name) -> reqwest::dns::Resolving {
-            Box::pin(async { Err(std::io::Error::new(ErrorKind::NotFound, "test DNS failure").into()) })
+            Box::pin(async {
+                Err(std::io::Error::new(ErrorKind::NotFound, "test DNS failure").into())
+            })
         }
     }
 
@@ -388,8 +389,15 @@ mod tests {
         let client = reqwest::Client::builder()
             .no_proxy()
             .dns_resolver(std::sync::Arc::new(FailingDns))
-            .build().unwrap();
-        let err = client.get(&url).send().await.unwrap().error_for_status().unwrap_err();
+            .build()
+            .unwrap();
+        let err = client
+            .get(&url)
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap_err();
         assert!(err.to_string().contains("secret"));
         let detail = describe(&err);
         assert!(std::error::Error::source(&err).is_none());
@@ -400,7 +408,11 @@ mod tests {
         assert!(!detail.chain.contains("secret"), "{}", detail.chain);
 
         // 有 source 的连接错误：报错和用于日志的错误链都不含地址
-        let err = client.get("https://gip-test.invalid/v1?key=secret").send().await.unwrap_err();
+        let err = client
+            .get("https://gip-test.invalid/v1?key=secret")
+            .send()
+            .await
+            .unwrap_err();
         let msg = send_error(&err, false);
         assert!(!msg.contains("secret"), "{msg}");
         assert!(!describe(&err).chain.contains("secret"));
@@ -440,10 +452,21 @@ mod tests {
         let client = reqwest::Client::builder()
             .no_proxy()
             .dns_resolver(std::sync::Arc::new(FailingDns))
-            .build().unwrap();
-        let err = client.get("https://gip-test.invalid/").send().await.unwrap_err();
+            .build()
+            .unwrap();
+        let err = client
+            .get("https://gip-test.invalid/")
+            .send()
+            .await
+            .unwrap_err();
         let msg = send_error(&err, false);
-        assert!(msg.starts_with("无法解析域名，请检查 API 地址是否正确。"), "{msg}");
-        assert!(!msg.contains("dns error") && !msg.contains("os error"), "{msg}");
+        assert!(
+            msg.starts_with("无法解析域名，请检查 API 地址是否正确。"),
+            "{msg}"
+        );
+        assert!(
+            !msg.contains("dns error") && !msg.contains("os error"),
+            "{msg}"
+        );
     }
 }

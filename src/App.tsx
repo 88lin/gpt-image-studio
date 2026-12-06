@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { invoke } from '@tauri-apps/api/core'
 import type { SkillInfo } from './types'
-import { initStore, useStore } from './store'
+import { initStore, setPresetImportedSettings, syncCloudData, useStore } from './store'
+import { hasSyncContentSelected, validateSyncConnectionConfig } from './lib/syncConfig'
 import { clearUrlSettingParams, hasUrlSettingParams } from './lib/urlSettings'
 import { createDefaultDeploymentProfile, hasDefaultPresetConfig } from './providers/profileConfig'
 import { getCustomProviderConfigUrl, hasEmbeddedDefaultConfig, loadCustomProviderSettingsFromUrl, loadEmbeddedDefaultConfig } from './lib/customProviderConfigUrl'
 import { createErrorDialog } from './lib/errorDialog'
-import { setPresetConfig } from './lib/presetConfig'
+import { isPresetConfigOnlyEnabled, setPresetConfig } from './lib/presetConfig'
 import { mergeSponsorPresets } from './lib/sponsorPresets'
 import { useDockerApiUrlMigrationNotice } from './hooks/useDockerApiUrlMigrationNotice'
 import { useAppFonts } from './hooks/useAppFonts'
@@ -46,6 +47,7 @@ import { installCliBridge } from './lib/cliBridge'
 import { isTauri, TITLEBAR_HEIGHT } from './lib/platform'
 import { setSaveToDefaultDir } from './lib/saveFile'
 import { setTauriLogEnabled } from './lib/tauriLog'
+import { getSkillInfo, installSkill } from './lib/tauriSkill'
 import { getTauriStorageLoadError } from './lib/tauriStorage'
 
 let defaultConfigImportStarted = false
@@ -78,7 +80,7 @@ export default function App() {
   useEffect(() => {
     if (!isTauri) return
     // 安装的 Skill 是复制过去的，不会随客户端升级；启动时把内容已过时的更新为当前版本，未安装的不处理
-    void invoke<SkillInfo>('skill_info')
+    void getSkillInfo()
       .then(async (info) => {
         const outdated = info.skills.filter((s) => s.state === 'outdated')
         if (!outdated.length) return
@@ -86,7 +88,7 @@ export default function App() {
         const failed: string[] = []
         for (const s of outdated) {
           try {
-            await invoke('skill_install', { target: s.id })
+            await installSkill(s.id)
           } catch (err) {
             console.warn(`自动更新 ${SKILL_LABEL[s.id]} 的 Skill 失败：`, err)
             failed.push(SKILL_LABEL[s.id])
@@ -184,10 +186,23 @@ export default function App() {
       const importedSettings = mergeSponsorPresets(loadedSettings, state.settings)
       setPresetConfig(importedSettings)
 
-      await state.setPresetImportedSettings(importedSettings)
+      await setPresetImportedSettings(importedSettings)
     })
       .then(() => {
-        if (importParams) promptImportLink(importParams, true)
+        if (importParams) {
+          promptImportLink(importParams, true)
+          return
+        }
+        const state = useStore.getState()
+        if (
+          state.syncConfig.enabled
+          && state.syncConfig.autoSyncOnStartup
+          && !state.confirmDialog
+          && !validateSyncConnectionConfig(state.syncConfig)
+          && hasSyncContentSelected(state.syncConfig, isPresetConfigOnlyEnabled())
+        ) {
+          void syncCloudData({ reason: 'startup' })
+        }
       })
       .catch((error) => {
         console.warn('启动时加载配置失败', error)

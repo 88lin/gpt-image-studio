@@ -4,9 +4,12 @@ import ViewportTooltip from './ViewportTooltip'
 
 export function TooltipButton({
   tooltip,
+  ariaLabel,
   className,
   wrapperClassName = 'relative inline-flex',
+  tooltipClassName = 'whitespace-nowrap',
   disabled = false,
+  pressed,
   showOnClick = false,
   stopPropagation = false,
   onClick,
@@ -14,9 +17,12 @@ export function TooltipButton({
   children,
 }: {
   tooltip: string
+  ariaLabel?: string
   className: string
   wrapperClassName?: string
+  tooltipClassName?: string
   disabled?: boolean
+  pressed?: boolean
   showOnClick?: boolean
   stopPropagation?: boolean
   onClick?: (e: ReactMouseEvent<HTMLButtonElement>) => void
@@ -30,15 +36,16 @@ export function TooltipButton({
       <button
         type="button"
         className={className}
-        aria-label={tooltip}
+        aria-label={ariaLabel ?? tooltip}
         aria-disabled={disabled}
+        aria-pressed={pressed}
         disabled={disabled && !showOnClick}
         onClick={(e) => {
           if (stopPropagation) e.stopPropagation()
           if (showOnClick) tooltipState.show()
           else tooltipState.dismiss()
           if (disabled) return
-          onClick?.(e)
+          void onClick?.(e)
         }}
         onMouseDown={(e) => {
           tooltipState.dismiss()
@@ -48,7 +55,7 @@ export function TooltipButton({
       >
         {children}
       </button>
-      <ViewportTooltip visible={tooltipState.visible} className="whitespace-nowrap">
+      <ViewportTooltip visible={tooltipState.visible} className={tooltipClassName}>
         {tooltip}
       </ViewportTooltip>
     </span>

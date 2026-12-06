@@ -1,20 +1,21 @@
 import type { ApiMode, ApiProfile, AppSettings, TaskRecord } from '../types'
 import { DEFAULT_SETTINGS, getActiveApiProfile, normalizeSettings } from './settingsSchema'
 import { getImageModelFamily, supportsResponsesApi } from '../domain/image/modelCatalog'
+import { isNetworkRecoverableError } from '../providers/httpTemplate'
 import { getProfileById } from '../providers/profileConfig'
 import { getTaskPromptText } from '../lib/promptImageMentions'
-import { getImage, getStoredImageThumbnail, putImage, putImageThumbnail, deleteImage, storeImage, storeImageWithSize } from '../lib/db'
+import { storeImage, storeImageWithSize } from '../lib/db'
 import { showBrowserNotification } from '../lib/browserNotification'
-import { cacheImage, cacheThumbnail, deleteImageCacheEntry } from '../lib/imageCache'
+import { cacheImage } from '../lib/imageCache'
 import { normalizeFavoritePatch } from '../lib/favoriteState'
 import type { CallApiResult } from '../providers/imagePipeline'
 import type { AgentApiResultImage } from '../lib/agentApi'
 import { removeKeyedBackgroundFromDataUrl } from '../lib/transparentImage'
-import { getGalleryResultFields, deriveAgentImageActualParams, normalizeTaskAsyncJob, getTaskLifecycle } from '../lib/taskState'
+import { getGalleryResultFields, deriveAgentImageActualParams, getTaskLifecycle } from '../lib/taskState'
 import { getReferencedImageIds } from '../lib/imageReferences'
 import { FetchConnectError, isTauri } from '../lib/platform'
 import { isPrivacyHiddenTask } from '../lib/privacyMode'
-import { isAgentTask, useStore, type AppState } from './state'
+import { activeBatch, deleteStoredImage, isAgentTask, useStore, type AppState } from './state'
 import { putTask } from './persistence'
 
 const TIMEOUT_STREAMING_HINT = '也可尝试打开「流式传输」，并提高「请求中间步骤图像数」来维持连接。'
@@ -51,69 +52,10 @@ export function isConversationHiddenByPrivacyMode(conversationId: string) {
   return Boolean(useStore.getState().privacyMode?.hiddenConversationIds.has(conversationId))
 }
 
-export let activeBatch: { id: symbol; taskIds: Set<string> } | null = null
-
-export function beginBatch(total: number) {
-  const id = Symbol()
-  activeBatch = { id, taskIds: new Set() }
-  useStore.getState().setBatchProgress({ total, started: 0, finished: 0 })
-  return id
-}
-
-export function endBatch(batchId: symbol | null = activeBatch?.id ?? null) {
-  if (!batchId || batchId !== activeBatch?.id) return
-  activeBatch = null
-  useStore.getState().setBatchProgress(null)
-}
-
 export function showTaskFailureNotification(task: TaskRecord) {
   // Agent 任务由所在回合统一通知，批量任务在整批结束时汇总失败数量
   if (isAgentTask(task) || activeBatch?.taskIds.has(task.id) || isTaskHiddenByPrivacyMode(task)) return
   showTaskCompletionNotification('图像生成失败', '请回到应用查看详情。', 'task-failure')
-}
-
-export async function deleteImageIfUnreferenced(imageId: string) {
-  try {
-    await deleteStoredImageIfUnreferenced(imageId)
-  } catch {
-    // 清理是内存/存储优化，失败不影响替换结果。
-  }
-}
-
-export function forgetImageSourceUrl(imageId: string) {
-  if (!(imageId in useStore.getState().imageSourceUrls)) return
-  useStore.setState((s) => {
-    const imageSourceUrls = { ...s.imageSourceUrls }
-    delete imageSourceUrls[imageId]
-    return { imageSourceUrls }
-  })
-}
-
-export async function deleteStoredImageIfUnreferenced(imageId: string) {
-  if (getReferencedImageIds(useStore.getState()).has(imageId)) return
-  const [image, thumbnail] = await Promise.all([getImage(imageId), getStoredImageThumbnail(imageId)])
-  if (getReferencedImageIds(useStore.getState()).has(imageId)) return
-
-  await deleteImage(imageId)
-  if (!getReferencedImageIds(useStore.getState()).has(imageId)) {
-    deleteImageCacheEntry(imageId)
-    forgetImageSourceUrl(imageId)
-    return
-  }
-
-  if (image) {
-    await putImage(image)
-    cacheImage(image.id, image.dataUrl)
-  }
-  if (thumbnail) {
-    await putImageThumbnail(thumbnail)
-    cacheThumbnail(thumbnail.id, {
-      src: thumbnail.thumbnailDataUrl,
-      width: thumbnail.width,
-      height: thumbnail.height,
-      thumbnailVersion: thumbnail.thumbnailVersion,
-    })
-  }
 }
 
 export function getCodexCliPromptKey(settings: AppSettings): string {
@@ -172,12 +114,7 @@ export function getTaskApiProfileName(task: TaskRecord) {
   return task.apiProfileName || task.apiModel || '未知配置'
 }
 
-export function isNetworkRecoverableError(err: unknown) {
-  if (typeof DOMException !== 'undefined' && err instanceof DOMException && err.name === 'AbortError') return true
-  if (err instanceof FetchConnectError) return true
-  const message = err instanceof Error ? err.message : String(err)
-  return /abort|network|failed to fetch|fetch failed|load failed|timeout|连接|断开|中断/i.test(message)
-}
+export { isNetworkRecoverableError }
 
 function isApiRequestNetworkError(err: unknown): boolean {
   if (err instanceof FetchConnectError) return true
@@ -243,15 +180,56 @@ export function getRawErrorPayload(err: unknown): Pick<Partial<TaskRecord>, 'raw
   }
 }
 
-export async function deleteUnreferencedImageIds(imageIds: Iterable<string>) {
+function createReferencedImageIdsReader() {
+  let lastTasks: AppState['tasks'] | undefined
+  let lastInputImages: AppState['inputImages'] | undefined
+  let lastGalleryDraft: AppState['galleryInputDraft'] | undefined
+  let lastAgentDrafts: AppState['agentInputDrafts'] | undefined
+  let lastConversations: AppState['agentConversations'] | undefined
+  let lastPrivacyMode: AppState['privacyMode'] | undefined
+  let ids: Set<string> | null = null
+
+  return () => {
+    const state = useStore.getState()
+    if (
+      ids
+      && lastTasks === state.tasks
+      && lastInputImages === state.inputImages
+      && lastGalleryDraft === state.galleryInputDraft
+      && lastAgentDrafts === state.agentInputDrafts
+      && lastConversations === state.agentConversations
+      && lastPrivacyMode === state.privacyMode
+    ) {
+      return ids
+    }
+    lastTasks = state.tasks
+    lastInputImages = state.inputImages
+    lastGalleryDraft = state.galleryInputDraft
+    lastAgentDrafts = state.agentInputDrafts
+    lastConversations = state.agentConversations
+    lastPrivacyMode = state.privacyMode
+    ids = getReferencedImageIds(state)
+    return ids
+  }
+}
+
+export async function deleteUnreferencedImageIds(
+  imageIds: Iterable<string>,
+  options?: { onError?: (imageId: string, err: unknown) => void },
+) {
   const candidates = Array.from(new Set(Array.from(imageIds).filter(Boolean)))
   if (candidates.length === 0) return
 
-  const stillUsed = getReferencedImageIds(useStore.getState())
+  const getStillUsed = createReferencedImageIdsReader()
 
   for (const imgId of candidates) {
-    if (stillUsed.has(imgId)) continue
-    await deleteStoredImageIfUnreferenced(imgId)
+    if (getStillUsed().has(imgId)) continue
+    try {
+      await deleteStoredImage(imgId)
+    } catch (err) {
+      if (!options?.onError) throw err
+      options.onError(imgId, err)
+    }
   }
 }
 
@@ -277,7 +255,7 @@ export async function persistTaskStreamPartialImage(taskId: string, dataUrl: str
 export function updateTaskInStore(taskId: string, patch: Partial<TaskRecord>) {
   const { tasks, setTasks, defaultFavoriteCollectionId } = useStore.getState()
   const updated = tasks.map((t) =>
-    t.id === taskId ? normalizeTaskAsyncJob({ ...t, ...normalizeFavoritePatch(t, patch, defaultFavoriteCollectionId) }) : t,
+    t.id === taskId ? { ...t, ...normalizeFavoritePatch(t, patch, defaultFavoriteCollectionId) } : t,
   )
   const task = updated.find((t) => t.id === taskId)
   setTasks(updated)
