@@ -1,8 +1,12 @@
 import { EXPANDED_PROMPT_TEMPLATES } from './promptTemplateData'
 import { REPOSITORY_PROMPT_TEMPLATES } from './repositoryPromptTemplates'
+import { CURATED_WEB_PROMPT_TEMPLATES } from './curatedWebPromptTemplates'
 
 const REPOSITORY_TEMPLATE_CATEGORIES = new Map(
   REPOSITORY_PROMPT_TEMPLATES.map((template) => [template.id, template.category]),
+)
+const CURATED_WEB_TEMPLATES_BY_ID = new Map(
+  CURATED_WEB_PROMPT_TEMPLATES.map((template) => [template.id, template]),
 )
 
 export const IMAGE2HUB_PROMPT_TEMPLATE_CATEGORIES = [
@@ -1015,7 +1019,7 @@ function dedupeTemplates(templates: PromptTemplateInput[]) {
     if (EXCLUDED_TEMPLATE_IDS.has(template.id)) continue
     const rawHaystack = getTemplateHaystack(template)
     if (!isSourceDefinedTemplate(template) && EXCLUDED_RAW_KEYWORDS.some((keyword) => rawHaystack.includes(keyword))) continue
-    const normalized = normalizeTemplate(template)
+    const normalized = CURATED_WEB_TEMPLATES_BY_ID.get(template.id) ?? normalizeTemplate(template)
     const promptKey = normalizeTemplateTextForDedup(normalized.prompt)
     const shouldDedupePrompt = !isSourceDefinedTemplate(template)
     if (seenIds.has(normalized.id)) continue

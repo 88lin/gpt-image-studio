@@ -34,13 +34,14 @@
 
 本项目基于 [GPT Image Playground](https://github.com/CookSleep/gpt_image_playground) 二次开发，额外增加了以下功能：
 
-- **1564 内置中文提示词模板**：聚合多个提示词来源，支持按标题、描述、来源和标签搜索，一键套用：
+- **1802 内置中文提示词模板**：聚合多个提示词来源，支持按标题、描述、来源和标签搜索，一键套用：
   - [厚十方 Image2Hub](https://image2hub.netlify.app/) — 全部 145 个 App / 海报 / 插画 / IP 模板
   - [prompts.kkkm.cn](https://prompts.kkkm.cn/) — 292 个中文提示词
   - GPT-Image-2 案例观摩馆（[EvoLink AI](https://github.com/Evolink-AI/awesome-gpt-image-2-API-Prompts) / OpenNana）— 451 个实用案例
   - 社区精选合集（[ZeroLu](https://github.com/ZeroLu/awesome-gpt-image)、[freestylefly](https://github.com/freestylefly/awesome-gpt-image-2)、[wuyoscar](https://github.com/wuyoscar/GPT-Image2-Skill)、[YouMind GPT Image 2](https://github.com/YouMind-OpenLab/awesome-gpt-image-2) 等）— 465 个模板
   - Nano Banana 精选（[PicoTrex](https://github.com/PicoTrex/Awesome-Nano-Banana-images) / [YouMind-OpenLab](https://github.com/YouMind-OpenLab/awesome-nano-banana-pro-prompts)）— 139 个生成与参考图编辑模板
   - 画廊精选（[OminiAPI](https://gpt.ominiapi.top/gallery/)、[OpenNana](https://opennana.com/awesome-prompt-gallery)、[AIArt.Pics](https://aiart.pics/)、[Prompt Hub](https://masterzs.github.io/prompt_web/)、[AiWind](https://www.aiwind.org/)、[Open Prompts](https://github.com/rudy2steiner/open-prompts)）— 72 个模板
+  - 网页案例精选 — [YouMind](https://youmind.com/zh-CN/prompts) 119 个、[Prompt Atlas](https://lin351540-ship-it.github.io/prompt-atlas-jj/#gallery) 69 个、[苍何](https://gpt-image2.canghe.ai/) 23 个、[MyImage](https://myaiimagegenerator.com/zh/) 27 个
 - **提示词模板库弹窗**：独立 UI 组件，支持分类浏览、关键词检索、示例图预览和一键填入输入框
 - **移除上游赞助弹窗**：去掉原项目的赞助提示，界面更干净
 - **焦点管理优化**：打开 / 关闭弹窗时自动释放焦点，避免移动端键盘残留
@@ -138,7 +139,7 @@
   > - **SVG 和 GIF**：只使用 API 原生方式；自定义供应商的生成和编辑请求未映射 `$params.background` 时不提供透明背景。
 
 ### 🧠 提示词模板库
-- **1564 内置中文精选模板**：覆盖电商图、海报、封面、产品图、亚洲人像、信息图和参考图编辑等场景。
+- **1802 内置中文精选模板**：覆盖电商图、海报、封面、产品图、亚洲人像、信息图和参考图编辑等场景。
 - **搜索与套用**：支持按标题、描述、来源和标签检索，一键填入输入框。再次打开时可以从上次的列表位置继续浏览。
 - **示例图辅助判断**：模板附带示例图，便于判断构图、画风和适用场景；GitHub 图片的 CDN 加载失败时，自动尝试对应原图。
 

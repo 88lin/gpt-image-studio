@@ -6,6 +6,7 @@ import { NANO_BANANA_PROMPT_TEMPLATES } from './nanoBananaPromptTemplates'
 import { WEB_GALLERY_PROMPT_TEMPLATES } from './webGalleryPromptTemplates'
 import { TRANSLATED_GALLERY_PROMPT_TEMPLATES } from './translatedGalleryPromptTemplates'
 import { REPOSITORY_PROMPT_TEMPLATES } from './repositoryPromptTemplates'
+import { CURATED_WEB_PROMPT_TEMPLATES } from './curatedWebPromptTemplates'
 
 const BASE_PROMPT_TEMPLATES: PromptTemplateInput[] = [
   {
@@ -9484,4 +9485,5 @@ export const EXPANDED_PROMPT_TEMPLATES: PromptTemplateInput[] = [
   ...WEB_GALLERY_PROMPT_TEMPLATES,
   ...TRANSLATED_GALLERY_PROMPT_TEMPLATES,
   ...REPOSITORY_PROMPT_TEMPLATES,
+  ...CURATED_WEB_PROMPT_TEMPLATES,
 ]

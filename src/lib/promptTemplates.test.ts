@@ -12,6 +12,7 @@ import {
 import { WEB_GALLERY_PROMPT_TEMPLATES } from './webGalleryPromptTemplates'
 import { TRANSLATED_GALLERY_PROMPT_TEMPLATES } from './translatedGalleryPromptTemplates'
 import { REPOSITORY_PROMPT_TEMPLATES } from './repositoryPromptTemplates'
+import { CURATED_WEB_PROMPT_TEMPLATES } from './curatedWebPromptTemplates'
 
 function chineseCharacterRatio(text: string) {
   const lettersAndNumbers = Array.from(text).filter((char) => /[\p{L}\p{N}]/u.test(char))
@@ -30,6 +31,21 @@ function normalizeTemplateTextForDedup(text: string) {
 describe('promptTemplates', () => {
   it('contains the expanded curated library', () => {
     expect(BUILT_IN_PROMPT_TEMPLATES.length).toBeGreaterThanOrEqual(490)
+  })
+
+  it('preserves reviewed prompts and their categories in the searchable library', () => {
+    const byId = new Map(BUILT_IN_PROMPT_TEMPLATES.map((template) => [template.id, template]))
+    expect(CURATED_WEB_PROMPT_TEMPLATES.length).toBeGreaterThan(0)
+    for (const template of CURATED_WEB_PROMPT_TEMPLATES) {
+      expect(byId.get(template.id)).toEqual(template)
+    }
+
+    const brandTemplates = getPromptTemplatesByCategory('品牌与空间')
+    expect(searchPromptTemplates('餐饮品牌触点矩阵', brandTemplates)[0]).toMatchObject({
+      id: 'curated-myai-18',
+      subcategory: '品牌 VI',
+      sourceUrl: 'https://myaiimagegenerator.com/zh/prompt/18',
+    })
   })
 
   it('includes newly curated practical prompt sources', () => {
