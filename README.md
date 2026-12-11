@@ -12,7 +12,7 @@
 [![Vite](https://img.shields.io/badge/Vite-7-B73BFE?style=flat-square&logo=vite&logoColor=FFD62E)](https://vite.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3-38BDF8?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 
-**支持 GPT Image、Gemini（Nano Banana）、Grok 和 Seedream 5.5 的图片生成与编辑工具**
+**支持 GPT Image、Gemini（Nano Banana）、Grok 和 Seedream 的图片生成与编辑工具**
 
 提供 Web UI 和 Windows 客户端，支持 OpenAI 兼容、Google、xAI、字节跳动、New API、sub2api 和 fal.ai 接口，也可通过自定义供应商配置接入非标准 API。<br>
 支持文本生图、参考图编辑、画板标注、遮罩编辑与 Agent 多轮对话，图片和历史记录保存在本地。
@@ -126,11 +126,11 @@
 - **评论标注**：在画板中用评论工具点击图片添加评论，以“@图N 评论”插入提示词，发送时附上评论在图中的位置（如 `(X=52%, Y=41%)`），复用任务时可恢复。
 - **复杂度**：`auto`、`low`、`medium`、`high`，仅 GPT Image 2.6 及以上支持，在「更多」中设置；当前模型或模式不支持时选项置灰并说明原因。
 - **GIF 动图**：仅画廊模式，可设置帧数（2–16，默认 9）和每帧时长（20–2000 ms，默认 200），带参考图时也可用，但不能使用遮罩。
-- **SVG**：仅画廊模式，由文本模型编写，支持透明背景。OpenAI 支持文生图和参考图编辑；fal.ai 仅支持文生图，每次生成一张。可在 **「设置 → API 配置」** 中指定 SVG 编写模型，fal.ai 不提供 SVG 编写模型的推理强度设置。
-- **供应商支持**：OpenAI 兼容接口（含 Codex CLI 模式）支持上述功能，具体能力取决于所用接口；fal.ai 支持复杂度、GIF 和文生图 SVG；自定义供应商需在模板中映射对应的 `$params` 变量。
+- **SVG**：仅画廊模式，支持透明背景。Nano Banana 3 可通过 Google、New API 和 fal.ai 原生输出分层 SVG。OpenAI 兼容接口和 fal.ai 的 GPT Image 可通过文本模型编写 SVG，相关选项见 **「设置 → API 配置」**。
+- **供应商支持**：各模型和接口提供不同的参数选项。Nano Banana 3 支持最高 8K、最多 14 张参考图，以及原生透明 PNG 和遮罩编辑。自定义供应商可在模板中映射对应的 `$params` 变量。
 - **批量与迭代**：支持单次多图生成；一键将满意结果转为参考图，无缝开启下一轮修改。
 - **多提示词批量提交**：在习惯配置中开启后，可一次粘贴多条提示词（以两个空行分隔），共用参考图和参数；支持排队或并发（默认上限 10），可随时查看进度或停止。
-- **流式生成预览**：`Images API` 与 `Responses API` 均可流式接收中间步骤图像，缓解连接超时问题。
+- **流式生成预览**：`Images API`、`Responses API` 和 Google 图像接口可流式接收中间步骤图像。
 - **透明背景**：画廊模式下选择 PNG、WebP、SVG 或 GIF 后可开启，可在 API 配置页为每个配置分别选择 API 原生或本地后处理。
 
   > - **API 原生**：直接请求模型返回透明通道，需接口和模型支持。接口返回“不支持透明背景”类错误时，应用会提示切换为本地后处理。
@@ -145,11 +145,11 @@
 模板保留原作者、出处和中文整理或译编标注。YouMind 提示词库采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。人物摄影可搜索「亚洲人像」，图片修改案例可搜索「参考图编辑」。
 
 ### 🤖 Agent 多轮对话模式
-- **多轮对话与上下文记忆**：基于 Responses API，Agent 理解上下文并按需调用图像工具；可用 `@` 引用参考图或之前生成的图片，也会自动识别上下文中的图片。
+- **多轮对话与上下文记忆**：Agent 理解上下文并按需调用图像工具。可用 `@` 引用参考图或之前生成的图片，Agent 也会自动识别上下文中的图片。
 - **并发批量生成**：`generate_image_batch` 在一轮中并发生成多张关联图像，`continue_generation` 自动追加新一轮以处理依赖关系。
 - **分支与重新生成**：编辑重发或重新生成某轮消息会产生可切换的分支，图片引用只在当前分支内解析。
 - **画廊同步与隔离删除**：Agent 生成的图片同步到画廊；删除对话默认保留画廊记录，删除画廊任务时自动清理对话中的图片引用。
-- **可选 Web 搜索**：可开启 `web_search` 工具，Agent 会在需要时搜索网络信息并附带引用链接。
+- **可选 Web 搜索**：开启网络搜索后，Agent 可检索网络信息并展示来源。使用 Google 或 New API 的 Gemini 文本模型时也可读取网页内容。
 
 ### ⚙️ 精细化参数追踪
 - **智能尺寸控制**：按模型选择比例、分辨率档位或具体宽高，自定义供应商可分别设置各模型的可选值。
@@ -168,10 +168,10 @@
 - **多配置管理**：保存多个 API 配置（供应商、API Key、模型等）并快速切换；可一键复制当前配置到列表底部，配置和供应商列表均可拖拽排序。
 - **多模型切换**：模型 ID 可用逗号分隔填写多个（如 `gpt-image-2.6-sunburst, gpt-image-2`），在首页切换，按配置分别记住；预置配置、URL 传参与导入导出均支持此写法。
 - **模型搜索与跨配置切换**：输入框模型列表按配置分组，支持按模型名、配置名或供应商搜索；在 **「设置 → API 配置」** 中开启“在输入框模型列表中展示”，即可在首页直接选择该配置的模型并切换配置。
-- **多供应商接入**：内置 OpenAI 兼容接口（`Images API` / `Responses API`）、Google、xAI、字节跳动、sub2api（异步）、fal.ai（队列），并可通过 JSON 导入自定义 HTTP 供应商（同步/异步任务）。
+- **多供应商接入**：内置 OpenAI 兼容接口（`Images API` / `Responses API`）、New API、Google、xAI、字节跳动、sub2api（异步）、fal.ai（队列），并可通过 JSON 导入自定义 HTTP 供应商（同步任务或异步任务）。模型选择器会标出已停止适配的旧代模型。
 - **Gemini / Grok / Seedream 5.5 图像生成**：支持官方接口、OpenAI Images 兼容接口和 fal.ai。可在 fal.ai 模型广场查看 [Gemini（Nano Banana）](https://fal.ai/explore/search?q=nano-banana)、[Grok](https://fal.ai/explore/search?q=grok-imagine-image) 和 [Seedream 5.5](https://fal.ai/explore/search?q=seedream) 的相关模型 ID，添加参考图后自动使用编辑接口。
 - **Google Search / Image Search**：部分 Gemini 模型支持网页和图片搜索，详情展示来源与搜索建议。
-- **Agent 模式独立 API 配置**：Agent 可使用原生（Responses API）或混合（Responses API + Images API）的独立配置，适配不支持 `image_generation` 工具的供应商或模型。
+- **Agent 模式独立 API 配置**：原生模式使用 Responses API。混合模式可用 Responses API、Google 或 New API 作为文本配置，搭配单独的图像供应商。
 - **API 代理**：OpenAI 兼容接口与 fal.ai 均可配置自定义代理；OpenAI 兼容接口还可走同源 `/api-proxy/`，由 Docker 或本地开发服务器转发，绕开浏览器 CORS 限制。
 - **Codex CLI 兼容模式**：上游为 Codex CLI 时，按其实际支持的参数发送请求，并把多图生成拆成并发单图。
 - **提示词防改写**：Responses API 始终在请求前加入防改写指令；开启 Codex CLI 模式后，Images API 也会加入。
@@ -541,9 +541,11 @@ VITE_DEFAULT_API_URL=https://你的域名?settings=%7B%22profiles%22%3A%5B...%5D
 | `apiKey` | 否 | API Key。建议省略，由用户自行填写。 |
 | `apiMode` | 否 | `"images"` 或 `"responses"`，默认 `"images"`。 |
 | `model` | 是 | 模型 ID。多个模型以逗号分隔，默认使用第一个，用户可在首页切换。 |
+| `reasoningEffort` | 否 | 文本模型推理强度：`none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。省略时使用模型默认值。Gemini 也会在档位不适用时使用默认值。 |
 | `imageGenerationModel` | 否 | Responses API 的 `image_generation` 工具模型，可填任意该接口支持的图像模型，如 `gpt-image-2.6-sunburst`、`gpt-image-2.6-flare`；留空时不发送，使用 API 默认值。 |
-| `svgModel` | 否 | SVG 编写模型。OpenAI 兼容和 New API 的 Images API 留空使用 `gpt-6.2-sol`；Responses API 留空不指定，由接口使用外层 Responses 模型或默认编写模型；fal.ai 留空使用接口默认模型。 |
+| `svgModel` | 否 | SVG 编写模型。OpenAI 兼容和 New API 的 Images API 留空使用 `gpt-6.2-sol`；Responses API 留空不指定，由接口使用外层 Responses 模型或默认编写模型；fal.ai 留空使用接口默认模型；原生支持 SVG 的模型无需填写。 |
 | `svgReasoningEffort` | 否 | SVG 编写模型的推理强度：`none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max`。省略时使用编写模型自身默认值，fal.ai 不适用。 |
+| `streamImages` | 否 | 流式传输开关，适用于 OpenAI 兼容、New API 与 Google；Google 及 OpenAI 兼容／New API 的 Responses 模式默认开启，其余默认关闭。 |
 | `transparentBackgroundMethod` | 否 | 透明背景实现方式：`"api"`（API 原生）或 `"local"`（本地后处理），默认值见表下说明。 |
 | `responseFormatB64Json` | 否 | 是否要求返回 Base64 图片数据。省略时，仅网页版对 `x.ai`、`volces.com`、`bytepluses.com` 及其子域名默认开启；客户端及网页其他域名默认关闭。显式设置 `true` 或 `false` 后不随地址变化。 |
 | `timeout` | 否 | 请求超时秒数，默认 600。 |
@@ -552,7 +554,7 @@ VITE_DEFAULT_API_URL=https://你的域名?settings=%7B%22profiles%22%3A%5B...%5D
 
 - **`id`**：之后的链接（查询参数 `profileId`、`settings` 链接）或预置 JSON 携带相同 ID 时，直接更新该配置而非新建。应用内普通分享链接会省略此字段。
 - **`baseUrl`**：未以 `/` 结尾时按 OpenAI 规则补齐 `/v1`（Google 补齐 `/v1beta`，字节跳动补齐 `/v3`）；以 `/` 结尾时直接基于该地址请求。New API 填站点地址（末尾 `/v1`、`/v1beta` 等后缀会自动去除）。
-- **`transparentBackgroundMethod` 默认值**：OpenAI 兼容、字节跳动和 fal.ai 为 `"api"`，Google 和 xAI 为 `"local"`，New API 按模型自动选择；自定义供应商的生成和编辑请求都映射了 `$params.background` 时为 `"api"`，否则为 `"local"`。
+- **`transparentBackgroundMethod` 默认值**：OpenAI 兼容、字节跳动和 fal.ai 为 `"api"`，xAI 为 `"local"`，Google 和 New API 按模型自动选择；自定义供应商的生成和编辑请求都映射了 `$params.background` 时为 `"api"`，否则为 `"local"`。
 
 ### 示例：仅 OpenAI 兼容
 
@@ -583,7 +585,7 @@ New API 渠道优先使用内置的 `"new-api"` 服务商，单个配置即可�
       "name": "New API",
       "provider": "new-api",
       "baseUrl": "https://newapi.example.com",
-      "model": "gpt-image-2.6-sunburst, gemini-nano-banana-2.1, grok-imagine-image-2.0, doubao-seedream-5-5-261028"
+      "model": "gpt-image-2.6-sunburst, gemini-nano-banana-3, grok-imagine-image-2.0, doubao-seedream-5-5-261028"
     }
   ]
 }
@@ -611,7 +613,7 @@ New API 渠道优先使用内置的 `"new-api"` 服务商，单个配置即可�
       "name": "Google",
       "provider": "google",
       "baseUrl": "https://generativelanguage.googleapis.com/v1beta",
-      "model": "gemini-nano-banana-2.1"
+      "model": "gemini-nano-banana-3"
     },
     {
       "id": "example-xai",
@@ -631,7 +633,7 @@ New API 渠道优先使用内置的 `"new-api"` 服务商，单个配置即可�
 
 - **`off`**：沿用当前 API 配置。
 - **`native`**：文本模型通过 Responses API 调用 `image_generation` 工具生成图片。
-- **`hybrid`**：文本模型调用自定义工具，再由图像模型生成图片，适用于文本模型不支持原生图像工具的情况。
+- **`hybrid`**：文本模型调用自定义工具，再由图像模型生成图片，适用于非原生图像接口或希望拆分文本与图像配置的情况。
 
 ```json
 {
@@ -663,7 +665,7 @@ New API 渠道优先使用内置的 `"new-api"` 服务商，单个配置即可�
 ```
 
 - `textProfileId` 和 `imageProfileId` 引用 `profiles` 中的 ID。
-- 文本配置须使用 OpenAI 兼容或 New API 的 Responses API；图像配置可使用任意支持的供应商。
+- 文本配置在 `native` 模式下须使用 Responses API 配置；在 `hybrid` 模式下可使用 Responses API、Google 或 New API 的文本模型配置。图像配置可使用任意支持的供应商。
 - `agent` 及其三个字段都可省略，随部署更新和锁定的规则与预置配置相同。
 
 ---
@@ -769,7 +771,7 @@ New API 渠道优先使用内置的 `"new-api"` 服务商，单个配置即可�
 | `apiKey` | API Key | `?apiKey=sk-xxxx` |
 | `apiMode` | `images` 或 `responses`，默认 `images` | `?apiMode=responses` |
 | `model` | 模型 ID，多个模型以逗号分隔，可在首页切换 | `?model=gpt-image-2.6-sunburst,gpt-image-2` |
-| `reasoningEffort` | Responses API 推理强度 | `?reasoningEffort=high` |
+| `reasoningEffort` | 文本模型推理强度 | `?reasoningEffort=high` |
 | `imageGenerationModel` | Responses API 的图像生成工具模型，留空使用 API 默认值 | `?imageGenerationModel=gpt-image-2.6-sunburst` |
 | `svgModel` | SVG 编写模型；留空行为见上方配置字段说明 | `?svgModel=gpt-6.2-sol` |
 | `svgReasoningEffort` | SVG 编写模型的独立推理强度，fal.ai 不适用 | `?svgReasoningEffort=high` |

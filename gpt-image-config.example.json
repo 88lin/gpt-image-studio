@@ -15,7 +15,7 @@
       "name": "Google",
       "provider": "google",
       "baseUrl": "https://generativelanguage.googleapis.com/v1beta",
-      "model": "gemini-nano-banana-2.1"
+      "model": "gemini-nano-banana-3"
     },
     {
       "id": "example-xai",
@@ -30,7 +30,7 @@
       "name": "New API",
       "provider": "new-api",
       "baseUrl": "https://newapi.example.com",
-      "model": "gpt-image-2.6-sunburst, gemini-nano-banana-2.1, grok-imagine-image-2.0, doubao-seedream-5-5-261028"
+      "model": "gpt-image-2.6-sunburst, gemini-nano-banana-3, grok-imagine-image-2.0, doubao-seedream-5-5-261028"
     }
   ]
 }
