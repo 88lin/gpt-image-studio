@@ -3,5 +3,6 @@ dist
 .git
 .gitignore
 *.md
+!RELEASE.md
 Dockerfile
 .dockerignore
