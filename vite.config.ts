@@ -29,7 +29,25 @@ export default defineConfig(async ({ command, mode }) => {
   const devProxyConfig = command === 'serve' ? loadDevProxyConfig() : null
 
   return {
-    plugins: [react()],
+    plugins: [
+      react(),
+      {
+        name: 'preload-web-app',
+        apply: 'build',
+        transformIndexHtml: {
+          order: 'post',
+          handler(_html, { bundle }) {
+            if (process.env.TAURI_ENV_PLATFORM || !bundle) return
+            // 预取主模块与入口并行，执行顺序仍由入口控制。
+            const app = Object.values(bundle).find((chunk) =>
+              chunk.type === 'chunk' && chunk.moduleIds.some((id) => id.endsWith('/src/App.tsx')),
+            )
+            if (!app) return
+            return [{ tag: 'link', attrs: { rel: 'modulepreload', href: `./${app.fileName}`, crossorigin: true }, injectTo: 'head' }]
+          },
+        },
+      },
+    ],
     base: './',
     envDir,
     define: {

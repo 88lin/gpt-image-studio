@@ -61,4 +61,13 @@ async function start() {
   )
 }
 
-void start()
+void start().catch((err) => {
+  console.error('应用加载失败：', err)
+  const message = document.getElementById('app-startup-message')
+  if (message) message.textContent = '应用加载失败，请重新加载'
+  const retry = document.getElementById('app-startup-retry')
+  if (retry) {
+    retry.hidden = false
+    retry.addEventListener('click', () => window.location.reload(), { once: true })
+  }
+})

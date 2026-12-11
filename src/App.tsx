@@ -35,7 +35,7 @@ import MaskEditorModal from './components/MaskEditorModal'
 import SketchBoardModal from './components/SketchBoardModal'
 import TitleBar from './components/TitleBar'
 import ImageContextMenu from './components/ImageContextMenu'
-import PromptLibraryModal from './components/PromptLibraryModal'
+import PromptLibrary from './components/PromptLibrary'
 import AnnouncementModal from './components/AnnouncementModal'
 import { preloadMarkdownRenderer } from './components/MarkdownRenderer'
 import { SKILL_LABEL } from './components/settings/SkillSettingsSection'
@@ -256,7 +256,7 @@ export default function App() {
       <MaskEditorModal key={`mask-${privacyModeEpoch}`} />
       <SketchBoardModal key={`sketch-${privacyModeEpoch}`} />
       <ImageContextMenu key={`menu-${privacyModeEpoch}`} />
-      <PromptLibraryModal key={`templates-${privacyModeEpoch}`} />
+      <PromptLibrary key={`templates-${privacyModeEpoch}`} />
       {createPortal(<>
         <Toast />
         <DbBlockedNotice />

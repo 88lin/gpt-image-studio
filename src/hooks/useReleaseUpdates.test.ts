@@ -16,6 +16,7 @@ vi.mock('../lib/localRecord', () => ({
 const { checkForUpdates, loadOlderReleases, useReleaseUpdates } = await import('./useReleaseUpdates')
 
 const MANIFEST_URL = 'https://github.com/88lin/gpt-image-studio/releases/latest/download/latest.json'
+const WEB_RELEASES_URL = 'https://88lin.github.io/gpt-image-studio/releases.json'
 const manifest = {
   version: '0.9.6',
   notes: '## v0.9.6（2026-11-17）\n\n### 新增\n- 新功能。',
@@ -131,14 +132,49 @@ describe('Release 更新检查', () => {
     expect(useReleaseUpdates.getState().checkError).not.toContain('请求过于频繁')
   })
 
-  it('网页版继续使用 Releases API，最新版本和历史列表一并缓存', async () => {
+  it('网页版通过静态索引获取最新版本和完整历史，复用已有缓存', async () => {
     platform.isTauri = false
-    platform.apiFetch.mockResolvedValueOnce(response([rawRelease('v0.9.6'), rawRelease('v0.9.5')]))
+    const tags = Array.from({ length: 12 }, (_, idx) => `v1.0.${12 - idx}`)
+    platform.apiFetch.mockImplementation(async (url) => url === WEB_RELEASES_URL
+      ? response(tags.map(rawRelease))
+      : response({ message: 'API rate limit exceeded' }, { status: 403, headers: { 'x-ratelimit-remaining': '0' } }))
 
-    expect((await checkForUpdates())?.version).toBe('0.9.6')
-    expect(platform.apiFetch.mock.calls[0][0]).toBe(getReleasesApiUrl(1))
+    expect((await checkForUpdates())?.version).toBe('1.0.12')
     expect(useReleaseUpdates.getState()).toMatchObject({ pages: 1, hasMore: false, checkError: '' })
-    expect(useReleaseUpdates.getState().releases).toHaveLength(2)
+    expect(useReleaseUpdates.getState().releases.map((item) => item.tag)).toEqual(tags)
+    expect((await checkForUpdates())?.version).toBe('1.0.12')
+    expect(platform.apiFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('网页版从旧的分页缓存加载历史时，改用静态索引补齐', async () => {
+    platform.isTauri = false
+    const releases = parseReleasePage([rawRelease('v0.9.6')]).releases
+    records.set('release-cache-v1', JSON.stringify({ fetchedAt: Date.now(), pages: 1, hasMore: true, releases }))
+    await checkForUpdates()
+    expect(platform.apiFetch).not.toHaveBeenCalled()
+
+    platform.apiFetch.mockResolvedValueOnce(response([rawRelease('v0.9.6'), rawRelease('v0.9.5')]))
+    await loadOlderReleases()
+    expect(platform.apiFetch.mock.calls[0][0]).toBe(WEB_RELEASES_URL)
+    expect(useReleaseUpdates.getState()).toMatchObject({ pages: 1, hasMore: false })
+    expect(useReleaseUpdates.getState().releases.map((item) => item.tag)).toEqual(['v0.9.6', 'v0.9.5'])
+  })
+
+  it('网页版首次检查失败时仍可查看当前版本说明，并可重新加载完整历史', async () => {
+    platform.isTauri = false
+    platform.apiFetch.mockResolvedValueOnce(response('Not found', { status: 404 }))
+
+    await expect(checkForUpdates()).rejects.toThrow('HTTP 404')
+    expect(useReleaseUpdates.getState()).toMatchObject({ pages: 0, hasMore: true, checkError: expect.stringContaining('HTTP 404') })
+    expect(useReleaseUpdates.getState().releases[0]).toMatchObject({
+      version: __APP_VERSION__,
+      body: expect.stringContaining(`## v${__APP_VERSION__}`),
+    })
+
+    platform.apiFetch.mockResolvedValueOnce(response([rawRelease('v0.9.6'), rawRelease('v0.9.5')]))
+    await loadOlderReleases()
+    expect(platform.apiFetch.mock.calls.map(([url]) => url)).toEqual([WEB_RELEASES_URL, WEB_RELEASES_URL])
+    expect(useReleaseUpdates.getState()).toMatchObject({ pages: 1, hasMore: false, checkError: '' })
   })
 
   it.each([
@@ -147,15 +183,12 @@ describe('Release 更新检查', () => {
     { status: 403, headers: new Headers(), message: 'You have exceeded a secondary rate limit' },
     { status: 429, headers: new Headers(), message: 'Too many requests' },
   ])('API 限流响应显示稍后重试提示：$status $message', async ({ status, headers, message }) => {
-    platform.isTauri = false
     platform.apiFetch.mockResolvedValueOnce(response({ message }, { status, headers }))
-    await expect(checkForUpdates()).rejects.toThrow('GitHub 请求过于频繁')
+    await expect(loadOlderReleases()).rejects.toThrow('GitHub 请求过于频繁')
   })
 
   it('没有限流证据的 API 403 显示 HTTP 状态，不误报请求频繁', async () => {
-    platform.isTauri = false
     platform.apiFetch.mockResolvedValueOnce(response({ message: 'Forbidden' }, { status: 403, headers: { 'x-ratelimit-remaining': '59' } }))
-    await expect(checkForUpdates()).rejects.toThrow('HTTP 403')
-    expect(useReleaseUpdates.getState().checkError).not.toContain('请求过于频繁')
+    await expect(loadOlderReleases()).rejects.toThrow('HTTP 403')
   })
 })

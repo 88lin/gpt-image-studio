@@ -34,6 +34,10 @@
   <body class="bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100 min-h-screen">
     <div id="app-layer" class="isolate">
       <div id="root">
+        <div id="app-startup" class="flex min-h-screen flex-col items-center justify-center gap-3 px-4 text-center text-sm text-fg-muted">
+          <p id="app-startup-message" role="status">正在加载 GPT Image Studio…</p>
+          <button id="app-startup-retry" type="button" class="rounded-lg btn-primary px-3 py-1.5" hidden>重新加载</button>
+        </div>
         <noscript>
           <main class="mx-auto max-w-3xl px-6 py-16">
             <h1 class="text-3xl font-bold">GPT Image Studio</h1>

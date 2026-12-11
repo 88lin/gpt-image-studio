@@ -133,11 +133,20 @@ jobs:
     if: *publish
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/deploy.yml
-    secrets:
-      VITE_DEFAULT_API_URL: ${{ secrets.VITE_DEFAULT_API_URL }}
+      actions: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch Pages deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml" --jq .state)
+          if [[ "$state" != active ]]; then
+            echo "The GitHub Pages workflow is disabled. Skipping."
+            exit 0
+          fi
+          gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f "release_sha=$GITHUB_SHA"
 
   vercel:
     needs: [check, windows]

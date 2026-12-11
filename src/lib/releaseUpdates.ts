@@ -1,9 +1,10 @@
 export const RELEASE_REPO = '88lin/gpt-image-studio'
 export const RELEASES_PAGE_URL = `https://github.com/${RELEASE_REPO}/releases`
 export const CLIENT_UPDATE_MANIFEST_URL = `${RELEASES_PAGE_URL}/latest/download/latest.json`
+export const WEB_RELEASES_URL = 'https://88lin.github.io/gpt-image-studio/releases.json'
 export const LICENSE_URL = `https://github.com/${RELEASE_REPO}/blob/main/LICENSE`
 export const RELEASES_PER_PAGE = 10
-// GitHub API 未登录每小时限 60 次，一小时内复用本地缓存
+// 一小时内复用本地版本信息
 export const RELEASE_CACHE_TTL_MS = 60 * 60 * 1000
 // 手动检查更新时，一分钟内仍复用缓存，避免连续点击重复请求
 export const MANUAL_CHECK_MIN_INTERVAL_MS = 60 * 1000
@@ -123,7 +124,7 @@ export function parseReleaseCache(raw: string | null): ReleaseCache | null {
   }
 }
 
-export function isReleaseCacheFresh(cache: ReleaseCache | null, now: number, ttl = RELEASE_CACHE_TTL_MS): cache is ReleaseCache {
+export function isReleaseCacheFresh(cache: ReleaseCache | null, now: number, ttl = RELEASE_CACHE_TTL_MS) {
   // 时间戳在未来（系统时间被调回）时同样视为过期
   return Boolean(cache && (cache.pages > 0 || (cache.pages === 0 && cache.releases.length > 0)) && now >= cache.fetchedAt && now - cache.fetchedAt < ttl)
 }

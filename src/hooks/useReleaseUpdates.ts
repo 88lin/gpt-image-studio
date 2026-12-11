@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
+import currentReleaseNotes from '../../RELEASE.md?raw'
 import type { ReleaseCache, ReleaseInfo } from '../lib/releaseUpdates'
-import { CLIENT_UPDATE_MANIFEST_URL, getReleasesApiUrl, isReleaseCacheFresh, RELEASE_CACHE_TTL_MS, mergeReleasePage, parseReleaseCache, parseReleasePage, parseUpdateManifest } from '../lib/releaseUpdates'
+import { CLIENT_UPDATE_MANIFEST_URL, getReleasesApiUrl, isReleaseCacheFresh, RELEASE_CACHE_TTL_MS, mergeReleasePage, parseReleaseCache, parseReleasePage, parseUpdateManifest, WEB_RELEASES_URL } from '../lib/releaseUpdates'
 import { readLocal, writeLocal } from '../lib/localRecord'
 import { apiFetch, isTauri } from '../lib/platform'
 
@@ -49,24 +50,36 @@ let checking: Promise<ReleaseInfo | undefined> | null = null
 export function checkForUpdates(ttl = RELEASE_CACHE_TTL_MS) {
   checking ??= (async () => {
     const cache = parseReleaseCache(readLocal(CACHE_KEY))
-    if (isReleaseCacheFresh(cache, Date.now(), ttl)) {
+    if (cache && isReleaseCacheFresh(cache, Date.now(), ttl)) {
       applyCache(cache)
       return cache.releases[0]
     }
     try {
-      // 客户端沿用安装包的更新源，避免消耗 Releases API 的匿名请求额度；历史版本按需加载
-      const res = isTauri ? await apiFetch(CLIENT_UPDATE_MANIFEST_URL, { headers: { Accept: 'application/json' } }) : null
-      if (res && !res.ok) throw new Error(`获取客户端更新信息失败（HTTP ${res.status}）`)
-      const latest = res ? parseUpdateManifest(await res.json()) : null
-      const next: ReleaseCache = latest
-        ? { fetchedAt: Date.now(), pages: 0, hasMore: true, releases: [latest] }
-        : mergeReleasePage(null, 1, await fetchReleasePage(1), Date.now())
+      const res = await apiFetch(isTauri ? CLIENT_UPDATE_MANIFEST_URL : WEB_RELEASES_URL, {
+        headers: { Accept: 'application/json' },
+        cache: isTauri ? undefined : 'no-cache',
+      })
+      if (!res.ok) {
+        const label = isTauri ? '获取客户端更新信息' : '获取版本信息'
+        throw new Error(`${label}失败（HTTP ${res.status}）`)
+      }
+      const data: unknown = await res.json()
+      const next: ReleaseCache = isTauri
+        ? { fetchedAt: Date.now(), pages: 0, hasMore: true, releases: [parseUpdateManifest(data)] }
+        : { fetchedAt: Date.now(), pages: 1, hasMore: false, releases: parseReleasePage(data).releases }
       writeLocal(CACHE_KEY, JSON.stringify(next))
       applyCache(next)
       return next.releases[0]
     } catch (err) {
       // 失败时退回过期缓存，避免弹窗中已显示的内容消失
-      if (cache) applyCache(cache)
+      if (cache?.releases.length) applyCache(cache)
+      else if (!isTauri) {
+        useReleaseUpdates.setState({
+          releases: [parseUpdateManifest({ version: __APP_VERSION__, notes: currentReleaseNotes })],
+          pages: 0,
+          hasMore: true,
+        })
+      }
       useReleaseUpdates.setState({ checkError: err instanceof Error ? err.message : String(err) })
       throw err
     }
@@ -80,6 +93,8 @@ let loadingMore: Promise<void> | null = null
 
 /** 加载下一页更早的版本，并写回缓存；某页过滤后没有新增版本时继续加载，直到有新增或没有更多 */
 export function loadOlderReleases() {
+  // 网页可能还有旧版按页保存的缓存，刷新索引即可补齐历史。
+  if (!isTauri) return checkForUpdates(0).then(() => undefined)
   loadingMore ??= (async () => {
     // 追加的页沿用第一页的获取时间，缓存整体按第一页过期
     const fetchedAt = parseReleaseCache(readLocal(CACHE_KEY))?.fetchedAt ?? Date.now()

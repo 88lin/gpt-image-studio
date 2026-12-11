@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+#root:has(> noscript > main) > #app-startup {
+  display: none;
+}
+
 :root {
   --background: 0 0% 100%;
   --foreground: 240 10% 10%;
