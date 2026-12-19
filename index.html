@@ -14,8 +14,13 @@
     <meta name="description" content="GPT Image Studio 是开源 AI 生图与图片编辑工作台，支持 GPT Image 2、Gemini（Nano Banana）、Grok 和 Seedream 5.5，提供文生图、参考图编辑、遮罩编辑、提示词模板和 Agent 多轮创作，图片与历史记录保存在本地。" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <link rel="canonical" href="https://gpt-image-2.88lin.eu.org/" />
+    <link rel="alternate" hreflang="zh-CN" href="https://gpt-image-2.88lin.eu.org/" />
+    <link rel="alternate" hreflang="en" href="https://gpt-image-2.88lin.eu.org/en/" />
+    <link rel="alternate" hreflang="x-default" href="https://gpt-image-2.88lin.eu.org/" />
+
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
     <meta property="og:site_name" content="GPT Image Studio" />
     <meta property="og:title" content="GPT Image Studio - AI 生图、图片编辑与提示词模板" />
     <meta property="og:description" content="开源 AI 生图与图片编辑工作台，支持 GPT Image 2、Gemini、Grok 和 Seedream 5.5，内置提示词模板、参考图编辑、遮罩编辑与 Agent 多轮创作。" />
@@ -24,11 +29,37 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="GPT Image Studio：AI 生图、图片编辑与提示词模板" />
+
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="GPT Image Studio - AI 生图、图片编辑与提示词模板" />
     <meta name="twitter:description" content="开源 AI 生图与图片编辑工作台，支持 GPT Image 2、Gemini、Grok 和 Seedream 5.5，内置提示词模板、参考图编辑、遮罩编辑与 Agent 多轮创作。" />
     <meta name="twitter:image" content="https://gpt-image-2.88lin.eu.org/social-preview.png" />
     <meta name="twitter:image:alt" content="GPT Image Studio：AI 生图、图片编辑与提示词模板" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "GPT Image Studio",
+        "alternateName": "GPT Image",
+        "url": "https://gpt-image-2.88lin.eu.org/",
+        "description": "GPT Image Studio 是开源 AI 生图与图片编辑工作台，支持 GPT Image 2、Gemini（Nano Banana）、Grok 和 Seedream 5.5，提供文生图、参考图编辑、遮罩编辑、提示词模板和 Agent 多轮创作，图片与历史记录保存在本地。",
+        "applicationCategory": "DesignApplication",
+        "operatingSystem": "Web, Windows",
+        "inLanguage": "zh-CN",
+        "isAccessibleForFree": true,
+        "license": "https://opensource.org/licenses/MIT",
+        "image": "https://gpt-image-2.88lin.eu.org/social-preview.png",
+        "featureList": [
+          "支持 GPT Image、Gemini（Nano Banana）、Grok 和 Seedream 模型",
+          "提供 Web UI 和 Windows 客户端",
+          "支持 OpenAI 兼容、Google、xAI、字节跳动、New API、sub2api、fal.ai 及自定义供应商配置",
+          "支持文本生图、参考图编辑、画板标注、遮罩编辑、提示词模板与 Agent 多轮对话",
+          "图片和历史记录保存在本地"
+        ],
+        "sameAs": "https://github.com/88lin/gpt-image-studio"
+      }
+    </script>
     <script src="./color-mode.js"></script>
   </head>
   <body class="bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100 min-h-screen">
@@ -44,7 +75,10 @@
             <h2 class="mt-4 text-xl font-semibold">AI 生图、图片编辑与提示词模板</h2>
             <p class="mt-4 leading-relaxed">支持 GPT Image 2、Gemini（Nano Banana）、Grok 和 Seedream 5.5，提供文生图、参考图编辑、遮罩编辑与 Agent 多轮创作。</p>
             <p class="mt-3 leading-relaxed">内置电商图、海报、封面、产品摄影等场景的提示词模板，支持接入自己的 API 配置，图片和历史记录保存在本地。</p>
-            <p class="mt-4"><a href="https://github.com/88lin/gpt-image-studio" class="underline">查看开源项目与使用说明</a></p>
+            <p class="mt-4 space-x-4">
+              <a href="./en/" lang="en" hreflang="en" class="underline underline-offset-4">English</a>
+              <a href="https://github.com/88lin/gpt-image-studio" class="underline underline-offset-4">查看开源项目与使用说明</a>
+            </p>
             <p class="mt-4">请启用 JavaScript 使用图像生成与编辑功能</p>
           </main>
         </noscript>

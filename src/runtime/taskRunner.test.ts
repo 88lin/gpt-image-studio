@@ -9,6 +9,7 @@ import { hasInterruptibleOperations } from '../lib/dataOperations'
 import { ALL_FAVORITES_COLLECTION_ID } from '../lib/favoriteState'
 import { getTaskOutputSlots } from '../lib/taskState'
 import { FetchConnectError } from '../lib/platform'
+import { setLanguage } from '../lib/i18n'
 
 vi.mock('../lib/db', async () => (await import('../test/storeTestHarness')).dbMock)
 vi.mock('../providers/registry', async (importOriginal) => ({
@@ -1104,6 +1105,41 @@ describe('reused task API profile', () => {
     }))
     expect(state.showSettings).toBe(false)
   })
+
+  it('uses localized display names for the default API profile when reusing tasks in English', async () => {
+    const { setLanguage } = await import('../lib/i18n')
+    const stockProfile = createDefaultOpenAIProfile({ apiKey: 'openai-key' })
+    try {
+      setLanguage('en')
+      useStore.setState({
+        settings: normalizeSettings({
+          ...useStore.getState().settings,
+          profiles: [stockProfile, falProfile],
+          activeProfileId: stockProfile.id,
+        }),
+      })
+      await reuseConfig(task({ apiProvider: 'fal', apiProfileId: 'missing-profile' }))
+      expect(useStore.getState().setConfirmDialog).toHaveBeenLastCalledWith(expect.objectContaining({
+        title: 'API configuration unavailable',
+        message: 'The reused task’s API configuration **Unknown configuration** is missing. Submit using the current configuration **Default**?',
+      }))
+
+      // 切换当前配置为非默认配置后，复用默认配置的任务时 Toast 显示 Default
+      useStore.setState({
+        settings: normalizeSettings({
+          ...useStore.getState().settings,
+          activeProfileId: falProfile.id,
+        }),
+      })
+      await reuseConfig(task({ apiProvider: 'openai', apiProfileId: stockProfile.id, apiProfileName: stockProfile.name }))
+      expect(useStore.getState().showToast).toHaveBeenLastCalledWith(
+        'Temporarily using the task’s API configuration “Default”',
+        'success',
+      )
+    } finally {
+      setLanguage('zh-CN')
+    }
+  })
 })
 
 describe('task failure notification', () => {
@@ -1423,6 +1459,34 @@ describe('参考图数量限制入口', () => {
       prompt: '测试',
       showToast: vi.fn(),
     })
+  })
+
+  it.each([
+    ['zh-CN', '保存参考图失败'],
+    ['en', 'Could not save reference image'],
+  ] as const)('summarizes reference-image save errors in %s and logs the original error', async (language, heading) => {
+    vi.stubGlobal('localStorage', { setItem: vi.fn() })
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const error = new Error('Could not read stored image data')
+
+    try {
+      setLanguage(language)
+      useStore.setState({
+        inputImages: [imageA, { ...imageB, markupImageId: 'unreadable-markup' }],
+        showToast: useStore.getInitialState().showToast,
+      })
+      vi.mocked(getImage).mockRejectedValueOnce(error)
+
+      expect(await submitTask()).toEqual([])
+      expect(useStore.getState().toast).toEqual({ message: heading, type: 'error' })
+      expect(log).toHaveBeenCalledWith('保存参考图失败', error)
+      expect(useStore.getState().tasks).toEqual([])
+      expect(callImageApi).not.toHaveBeenCalled()
+    } finally {
+      setLanguage('zh-CN')
+      log.mockRestore()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('共用添加入口保留超限图片，重复图片不占名额', () => {

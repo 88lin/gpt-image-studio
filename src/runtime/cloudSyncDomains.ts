@@ -13,6 +13,7 @@ import { getAllAgentConversations, getAllImageIds, getAllTasks, putImage } from 
 import { getExistingImageIds, payloadToDataUrl } from '../lib/dbTauri'
 import { readLocalImageBytes } from '../lib/exportImages'
 import { cacheImage } from '../lib/imageCache'
+import { t } from '../lib/i18n'
 import { collectReferencedImageIds } from '../lib/imageReferences'
 import { isTauri } from '../lib/platform'
 import {
@@ -27,23 +28,28 @@ import {
   diffEntityMap,
   diffSingleton,
   extractSyncSettingsPreferences,
+  hashConversationContent,
   hashEntity,
   resolveEntityMap,
   resolveSingleton,
   SYNC_FORMAT_VERSION,
+  upgradeConversationBaseline,
+  upgradePreferenceBaseline,
+  type BaselineEntry,
   type SyncBaseline,
   type SyncDeltaFile,
   type SyncEntityRecord,
   type SyncImageMeta,
 } from '../lib/syncModel'
-import type { LocalSyncState } from '../lib/syncStateStorage'
+import type { LocalSyncState, SyncDeleteEntityType } from '../lib/syncStateStorage'
 import type { SyncStorage } from '../lib/syncStorage'
 import { isHttpUrl } from '../providers/imagePipeline'
-import { BUILT_IN_PROVIDER_IDS, hasOnlyDefaultProfiles } from '../providers/profileConfig'
+import { BUILT_IN_PROVIDER_IDS, createDefaultOpenAIProfile, isDefaultOpenAIProfile } from '../providers/profileConfig'
 import { deleteUnreferencedImageIds } from '../store/helpers'
 import { getPersistableTask } from '../store/persistence'
 import {
   LOCAL_ONLY_SETTING_KEYS,
+  SYNC_PREFERENCE_SETTING_KEYS,
   normalizeSettings,
   pickSettingFields,
   stripProfileDefaultFlag,
@@ -92,6 +98,20 @@ export interface SettingsDomainReconcileResult {
   mergedSettings: AppSettings | null
   settingsUpdated: boolean
   outboundDelta: SyncDeltaFile | null
+}
+
+function reconcileEntityMap<T>(
+  domain: SyncDeleteEntityType,
+  local: Record<string, T>,
+  remote: Record<string, SyncEntityRecord<T>>,
+  state: LocalSyncState,
+  bumpHlc: () => string,
+  hashValue: (value: T) => string = hashEntity,
+  baselineOverride?: Record<string, BaselineEntry>,
+) {
+  const baseline = baselineOverride ?? state.baseline[domain]
+  const diff = diffEntityMap(local, baseline, bumpHlc, state.pendingDeletes[domain], hashValue)
+  return resolveEntityMap(local, baseline, diff, remote, { preferRemoteOnFirstSyncConflict: true, hashValue })
 }
 
 function hasAnyEntityRecord<T>(map: Record<string, SyncEntityRecord<T>> | undefined): boolean {
@@ -161,25 +181,22 @@ export async function reconcileTaskDomainAndImages({
   const localConvMap = Object.fromEntries(storedConversations.map((c) => [c.id, c]))
   const preDownloadConversationsById = new Map(storedConversations.map((c) => [c.id, c]))
 
-  // 仅对显式删除标记生成墓碑，绝不从本地缺少记录反推删除
-  const localTaskDiff = diffEntityMap(localTaskMap, localSync.baseline.tasks, bumpHlc, localSync.pendingDeletes.tasks)
-  const localFavDiff = diffEntityMap(localFavMap, localSync.baseline.favoriteCollections, bumpHlc, localSync.pendingDeletes.favoriteCollections)
+  const taskRes = reconcileEntityMap('tasks', localTaskMap, taskPull.changes.tasks, localSync, bumpHlc)
+  const favRes = reconcileEntityMap('favoriteCollections', localFavMap, taskPull.changes.favoriteCollections, localSync, bumpHlc)
   const localFavMetaDiff = diffSingleton(
     { defaultFavoriteCollectionId },
     localSync.baseline.favoriteMeta,
     bumpHlc,
   )
-  const localConvDiff = diffEntityMap(localConvMap, localSync.baseline.agentConversations, bumpHlc, localSync.pendingDeletes.agentConversations)
-
-  const taskRes = resolveEntityMap(localTaskMap, localSync.baseline.tasks, localTaskDiff, taskPull.changes.tasks, { preferRemoteOnFirstSyncConflict: true })
-  const favRes = resolveEntityMap(localFavMap, localSync.baseline.favoriteCollections, localFavDiff, taskPull.changes.favoriteCollections, { preferRemoteOnFirstSyncConflict: true })
   const favMetaRes = resolveSingleton(
     { defaultFavoriteCollectionId },
     localSync.baseline.favoriteMeta,
     localFavMetaDiff,
     taskPull.changes.favoriteMeta,
   )
-  const convRes = resolveEntityMap(localConvMap, localSync.baseline.agentConversations, localConvDiff, taskPull.changes.agentConversations, { preferRemoteOnFirstSyncConflict: true })
+  const remoteConversations = taskPull.changes.agentConversations
+  const convBaseline = upgradeConversationBaseline(storedConversations, localSync.baseline.agentConversations)
+  const convRes = reconcileEntityMap('agentConversations', localConvMap, remoteConversations, localSync, bumpHlc, hashConversationContent, convBaseline)
 
   const sanitizedTasksMap: Record<string, TaskRecord> = {}
   for (const [id, task] of Object.entries(taskRes.items)) {
@@ -197,10 +214,6 @@ export async function reconcileTaskDomainAndImages({
     .filter((conv) => !isEmptyAgentConversation(conv))
     .sort((a, b) => b.updatedAt - a.updatedAt)
 
-  const remoteImagesMap: Record<string, SyncImageMeta> = {
-    ...localSync.remoteImages,
-    ...taskPull.changes.images,
-  }
   const outboundReferencedImageIds = collectReferencedImageIds(
     Object.values(taskRes.outbound).map((r) => r.value).filter((v): v is TaskRecord => Boolean(v)),
     Object.values(convRes.outbound).map((r) => r.value).filter((v): v is AgentConversation => Boolean(v)),
@@ -213,12 +226,17 @@ export async function reconcileTaskDomainAndImages({
 
   const imageSourceUrlsPatch: Record<string, string> = {}
   for (const id of allMergedReferencedIds) {
-    const remoteSourceUrl = remoteImagesMap[id]?.sourceUrl
-    if (isHttpUrl(remoteSourceUrl) && !imageSourceUrls[id]) {
+    const remoteSourceUrl = taskPull.changes.images[id]?.sourceUrl
+    // 压实快照会重复携带旧链接，本机清除后只回填远端新链接。
+    if (!imageSourceUrls[id] && isHttpUrl(remoteSourceUrl) && remoteSourceUrl !== localSync.remoteImages[id]?.sourceUrl) {
       imageSourceUrlsPatch[id] = remoteSourceUrl
     }
   }
 
+  const remoteImagesMap: Record<string, SyncImageMeta> = {
+    ...localSync.remoteImages,
+    ...taskPull.changes.images,
+  }
   const imagesToUploadMeta: Record<string, SyncImageMeta> = {}
   const uploadSourceIds = needFullBlobVerify ? allMergedReferencedIds : outboundReferencedImageIds
   const uploadCandidates = Array.from(uploadSourceIds).filter((id) => localImageIds.has(id))
@@ -226,7 +244,7 @@ export async function reconcileTaskDomainAndImages({
     (id) => !localImageIds.has(id) && !remoteImagesMap[id],
   )
   if (missingOutboundImageIds.length) {
-    throw new Error(`本机缺少待上传任务引用的图片文件（${missingOutboundImageIds[0].slice(0, 12)}），同步已中止。`)
+    throw new Error(t('cloudSync.missingLocalImageAborted', { imageId: missingOutboundImageIds[0].slice(0, 12) }))
   }
 
   let uploadedImages = 0
@@ -237,14 +255,12 @@ export async function reconcileTaskDomainAndImages({
       const binary = await readLocalImageBytes(imageId)
       if (!binary) {
         if (!remoteImagesMap[imageId]) {
-          throw new Error(`本机缺少待上传任务引用的图片文件（${imageId.slice(0, 12)}），同步已中止。`)
+          throw new Error(t('cloudSync.missingLocalImageAborted', { imageId: imageId.slice(0, 12) }))
         }
         return
       }
       const blobHash = await sha256HexAsync(binary.bytes)
-      const effectiveSourceUrl = imageSourceUrls[imageId]
-        || imageSourceUrlsPatch[imageId]
-        || remoteImagesMap[imageId]?.sourceUrl
+      const effectiveSourceUrl = imageSourceUrls[imageId] || imageSourceUrlsPatch[imageId]
       const meta: SyncImageMeta = {
         id: imageId,
         blobHash,
@@ -257,8 +273,8 @@ export async function reconcileTaskDomainAndImages({
       }
       if (outboundReferencedImageIds.has(imageId) || !remoteImagesMap[imageId]) {
         imagesToUploadMeta[imageId] = meta
+        remoteImagesMap[imageId] = meta
       }
-      remoteImagesMap[imageId] = meta
 
       if (!knownRemoteBlobs.has(blobHash)) {
         const remoteKey = blobHashToRemoteKey(blobHash)
@@ -286,10 +302,10 @@ export async function reconcileTaskDomainAndImages({
     await runWithConcurrency(missingImageMetas, concurrency, signal, async (meta, workerSignal) => {
       const remoteKey = blobHashToRemoteKey(meta.blobHash)
       const bytes = await storage.get(remoteKey, workerSignal)
-      if (!bytes) throw new Error(`云端缺少图片文件（${meta.blobHash.slice(0, 12)}），同步已中止。`)
+      if (!bytes) throw new Error(t('cloudSync.missingRemoteImageAborted', { hash: meta.blobHash.slice(0, 12) }))
       const actualHash = await sha256HexAsync(bytes)
       if (actualHash !== meta.blobHash) {
-        throw new Error(`云端图片文件校验失败（${meta.blobHash.slice(0, 12)}），文件可能已损坏。`)
+        throw new Error(t('cloudSync.remoteImageChecksumFailed', { hash: meta.blobHash.slice(0, 12) }))
       }
       const dataUrl = payloadToDataUrl(meta.mime, bytes)
       await putImage({
@@ -457,28 +473,22 @@ export function reconcileSettingsDomain({
     remoteProviders[id] = rec
   }
 
-  const hasRemoteProfiles = Object.values(remoteProfiles).some((rec) => !rec.deleted && rec.value)
   const isFirstSettingsSync = Object.keys(localSync.baseline.profiles).length === 0
-  // 首次同步且云端已有配置时忽略本机默认空占位配置，直接以云端为准
-  const skipDefaultEmptyLocalProfile = isFirstSettingsSync
-    && hasRemoteProfiles
-    && hasOnlyDefaultProfiles(currentSettings)
-    && !currentSettings.profiles[0]?.isDefault
-    && currentSettings.customProviders.length === 0
-
-  const localProfiles = skipDefaultEmptyLocalProfile
-    ? {}
-    : Object.fromEntries(currentSettings.profiles.map((p) => [p.id, stripProfileDefaultFlag(p)]))
+  const localProfiles = Object.fromEntries(currentSettings.profiles
+    .filter((p) => {
+      // 已同步的配置即使为空，也可能是用户主动清空了密钥。
+      const entry = localSync.baseline.profiles[p.id]
+      return (entry && !entry.deleted) || !isDefaultOpenAIProfile(p)
+    })
+    .map((p) => [p.id, stripProfileDefaultFlag(p)]))
   const localProviders = Object.fromEntries(currentSettings.customProviders.map((p) => [p.id, p]))
   const localPrefs = extractSyncSettingsPreferences(currentSettings)
 
-  const localProfileDiff = diffEntityMap(localProfiles, localSync.baseline.profiles, bumpHlc, localSync.pendingDeletes.profiles)
-  const localProviderDiff = diffEntityMap(localProviders, localSync.baseline.customProviders, bumpHlc, localSync.pendingDeletes.customProviders)
-  const localPrefsDiff = diffSingleton(localPrefs, localSync.baseline.settingsPrefs, bumpHlc)
-
-  const profileRes = resolveEntityMap(localProfiles, localSync.baseline.profiles, localProfileDiff, remoteProfiles, { preferRemoteOnFirstSyncConflict: true })
-  const providerRes = resolveEntityMap(localProviders, localSync.baseline.customProviders, localProviderDiff, remoteProviders, { preferRemoteOnFirstSyncConflict: true })
-  const prefsRes = resolveSingleton(localPrefs, localSync.baseline.settingsPrefs, localPrefsDiff, settingsPull.changes.settingsPrefs)
+  const profileRes = reconcileEntityMap('profiles', localProfiles, remoteProfiles, localSync, bumpHlc)
+  const providerRes = reconcileEntityMap('customProviders', localProviders, remoteProviders, localSync, bumpHlc)
+  const prefsBaseline = upgradePreferenceBaseline(localPrefs, localSync.baseline.settingsPrefs)
+  const localPrefsDiff = diffSingleton(localPrefs, prefsBaseline, bumpHlc)
+  const prefsRes = resolveSingleton(localPrefs, prefsBaseline, localPrefsDiff, settingsPull.changes.settingsPrefs)
 
   const nextProviders = Object.values(providerRes.items)
   const validProviderIds = new Set([...BUILT_IN_PROVIDER_IDS, ...nextProviders.map((p) => p.id)])
@@ -515,7 +525,8 @@ export function reconcileSettingsDomain({
       ...currentSettings,
       ...prefsRes.value,
       customProviders: nextProviders,
-      profiles: nextProfiles.length ? nextProfiles : currentSettings.profiles,
+      // 空数组会触发旧版配置迁移，沿用已删配置的顶层地址和密钥。
+      profiles: nextProfiles.length ? nextProfiles : [createDefaultOpenAIProfile()],
       ...pickSettingFields(currentSettings, LOCAL_ONLY_SETTING_KEYS),
     })
     : null
@@ -548,7 +559,7 @@ export function reconcileSettingsDomain({
     baselinePatch: {
       profiles: profileRes.baseline,
       customProviders: providerRes.baseline,
-      settingsPrefs: prefsRes.baseline,
+      settingsPrefs: { ...prefsRes.baseline, keys: SYNC_PREFERENCE_SETTING_KEYS },
     },
     mergedSettings,
     settingsUpdated,
@@ -570,7 +581,7 @@ export function applySyncedSettingsAndCalibrateBaseline(
   const calibratedProfiles = { ...baseline.profiles }
   for (const profile of settled.profiles) {
     const existing = calibratedProfiles[profile.id]
-    if (existing) {
+    if (existing && !existing.deleted) {
       calibratedProfiles[profile.id] = { hlc: existing.hlc, hash: hashEntity(stripProfileDefaultFlag(profile)) }
     }
   }

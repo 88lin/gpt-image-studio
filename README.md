@@ -12,6 +12,8 @@
 [![Vite](https://img.shields.io/badge/Vite-7-B73BFE?style=flat-square&logo=vite&logoColor=FFD62E)](https://vite.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3-38BDF8?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
 
+简体中文 | [English](README.en.md)
+
 **支持 GPT Image、Gemini（Nano Banana）、Grok 和 Seedream 的图片生成与编辑工具**
 
 提供 Web UI 和 Windows 客户端，支持 OpenAI 兼容、Google、xAI、字节跳动、New API、sub2api 和 fal.ai 接口，也可通过自定义供应商配置接入非标准 API。<br>
@@ -164,7 +166,6 @@
 - **图片查看与下载**：大图预览支持左右滑动切换，移动端可长按弹出操作菜单，支持快捷下载与批量下载。
 - **本地存储与备份**：记录和图片默认保存在本地（网页版为 IndexedDB，客户端为本机数据目录），自动去重压缩，可打包导出 ZIP 备份。
 - **多设备增量云同步**：通过[云同步](#cloud-sync)接入 S3 兼容存储或 WebDAV，按内容去重增量同步历史图片、任务、收藏夹、Agent 对话及可选配置。
-
 ### 🔌 多配置与供应商增强
 - **多配置管理**：保存多个 API 配置（供应商、API Key、模型等）并快速切换；可一键复制当前配置到列表底部，配置和供应商列表均可拖拽排序。
 - **多模型切换**：模型 ID 可用逗号分隔填写多个（如 `gpt-image-2.6-sunburst, gpt-image-2`），在首页切换，按配置分别记住；预置配置、URL 传参与导入导出均支持此写法。
@@ -177,7 +178,7 @@
 - **Codex CLI 兼容模式**：上游为 Codex CLI 时，按其实际支持的参数发送请求，并把多图生成拆成并发单图。
 - **提示词防改写**：Responses API 始终在请求前加入防改写指令；开启 Codex CLI 模式后，Images API 也会加入。
 - **智能诊断提示**：检测到接口异常改写或缺少常规参数时，提示开启相应的兼容模式。
-- **外观配置**：颜色模式（跟随系统、浅色、深色）、界面字体与代码字体。
+- **外观与多语言配置**：支持中英文界面（跟随浏览器或系统语言自动切换，可在「设置 → 外观配置」中手动切换）、颜色模式（跟随系统、浅色、深色）、界面字体与代码字体。
 - **习惯配置**：提交后清空输入、重启后保留输入、临时复用历史任务的 API 配置、重试方式、关闭提示词防改写、附加图像生成提示词、系统通知、自动检查更新、隐私模式快捷键等。
 - **版本更新**：启动时检查新版本并展示更新说明；客户端可直接下载并安装更新。
 - **CLI 与 Skill**：Claude Code、Codex 等本机 AI 工具可通过客户端的 CLI 生图、读取历史和修改设置，见 [Windows 桌面客户端](#desktop-client)。
@@ -211,7 +212,7 @@ Windows 用户可以直接安装桌面客户端；网页版可以部署到 Verce
 
 **接入 AI 工具**
 
-Claude Code、Codex 等本机 AI 工具可以通过 CLI `gpt-image-studio` 调用客户端：生成和编辑图片、读取历史记录、查看和修改全部设置（API Key 只能写入）。命令、通信管道和随附 Skill 都使用本项目独立的名称，可与上游客户端并存。参数查询、逐张图片尺寸与结果删除等用法见 [CLI 参考](skills/gpt-image-studio/references/cli.md)。
+Claude Code、Codex 等本机 AI 工具可以通过 CLI `gpt-image-studio` 调用客户端：生成和编辑图片、读取历史记录、查看和修改全部设置（API Key 只能写入）。命令、通信管道和随附 Skill 都使用本项目独立的名称，可与上游客户端并存。参数查询、逐张图片尺寸与结果删除等用法见 [CLI 参考](src-tauri/resources/skills/gpt-image-studio/references/cli.md)。
 
 - `generate --image` 可重复指定参考图，按应用当前启用的模型校验数量；超限时返回错误，不创建任务。
 - 安装时勾选“添加到 PATH”即可直接运行；使用时客户端需要保持打开，用法见 `gpt-image-studio --help`。
@@ -536,7 +537,7 @@ VITE_DEFAULT_API_URL=https://你的域名?settings=%7B%22profiles%22%3A%5B...%5D
 | `description` | 否 | 配置说明，支持 Markdown，显示在“当前配置”下方的说明卡片中。 |
 | `showInModelList` | 否 | 在输入框模型列表中展示此配置及其模型，默认 `false`。当前配置的模型始终可见。 |
 | `name` | 是 | 配置名称。 |
-| `provider` | 是 | `"openai"`（OpenAI 兼容）、`"google"`（Google）、`"xai"`（xAI）、`"bytedance"`（字节跳动）、`"new-api"`（New API，New API 渠道优先使用）、`"sb2api-async"`（sub2api 异步）、`"fal"`（fal.ai），或 `customProviders` 中的供应商 ID。 |
+| `provider` | 是 | `"openai"`（OpenAI 兼容）、`"google"`（Google）、`"xai"`（xAI）、`"bytedance"`（字节跳动）、`"new-api"`（New API，New API 渠道优先使用）、`"sb2api-async"`（sub2api 异步，支持 OpenAI 与 Grok 分组）、`"fal"`（fal.ai），或 `customProviders` 中的供应商 ID。 |
 | `baseUrl` | 是 | API 基础地址，末尾 `/` 的规则见表下说明；fal.ai 可留空。 |
 | `apiProxy` | 否 | 网页版是否使用部署端 API 代理，默认 `false`。桌面端和 CLI 忽略此开关。 |
 | `apiKey` | 否 | API Key。建议省略，由用户自行填写。 |
@@ -858,6 +859,7 @@ client_header_timeout 60s;
 | `when` | 可选，显示条件，缺省时总是显示 |
 | `action` | 可选，主按钮 `{ "label": "下载客户端", "url": "https://..." }` |
 | `media` | 可选，卡片顶部的媒体 `{ "type": "html" \| "image", "src": "announcements/xxx.html", "aspectRatio": "16/9" }` |
+| `locales` | 可选，按语言代码（如 `"en"`、`"zh-CN"`）覆盖展示文案与媒体地址，支持 `title`、`content`、`note`、`actionLabel`、`mediaSrc`，同一 `id` 共享已读状态 |
 
 `media.src` 为不以 `/` 开头的相对路径；`html` 页面需引用同目录下的外部 `.css`、`.js` 文件。
 
@@ -871,7 +873,7 @@ client_header_timeout 60s;
 |------|------|
 | `platform` | `"web"` 或 `"client"` |
 | `os` | `"windows"`、`"macos"`、`"linux"`、`"android"`、`"ios"` 或 `"other"` |
-| `language` | 浏览器语言，如 `"zh-CN"` |
+| `language` | 应用当前界面语言，`"zh-CN"` 或 `"en"` |
 | `version` | 当前应用版本，如 `{ "gte": "0.8.0" }` |
 | `imageCount` | 画廊中成功生成的图片数 |
 | `taskCount` | 画廊任务数 |

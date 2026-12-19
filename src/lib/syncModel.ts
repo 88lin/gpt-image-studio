@@ -1,6 +1,7 @@
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate'
 import type { AgentConversation, ApiProfile, AppSettings, CustomProviderDefinition, FavoriteCollection, TaskRecord } from '../types'
 import {
+  DEFAULT_SETTINGS,
   pickSettingFields,
   SYNC_PREFERENCE_SETTING_KEYS,
   type SyncPreferenceSettingKey,
@@ -99,7 +100,7 @@ export interface SyncBaseline {
   agentConversations: Record<string, BaselineEntry>
   profiles: Record<string, BaselineEntry>
   customProviders: Record<string, BaselineEntry>
-  settingsPrefs?: BaselineEntry
+  settingsPrefs?: BaselineEntry & { keys?: string[] }
 }
 
 export function createEmptyChangeSet(): SyncChangeSet {
@@ -200,6 +201,27 @@ export function hashEntity(value: unknown): string {
   return sha256Hex(stableStringify(value))
 }
 
+export function hashConversationContent(conversation: AgentConversation): string {
+  const { activeRoundId, visitedRoundIds, ...content } = conversation
+  return `content:${hashEntity(content)}`
+}
+
+/** 将旧版整条会话哈希无损升级为内容哈希，保留原时钟。 */
+export function upgradeConversationBaseline(
+  conversations: Iterable<AgentConversation>,
+  baseline: Record<string, BaselineEntry>,
+): Record<string, BaselineEntry> {
+  let next = baseline
+  for (const conversation of conversations) {
+    const entry = baseline[conversation.id]
+    if (!entry || entry.deleted || entry.hash.startsWith('content:')) continue
+    if (entry.hash !== hashEntity(conversation)) continue
+    if (next === baseline) next = { ...baseline }
+    next[conversation.id] = { ...entry, hash: hashConversationContent(conversation) }
+  }
+  return next
+}
+
 // ===== 实体 Diff 与 LWW 合并 =====
 
 /**
@@ -211,11 +233,12 @@ export function diffEntityMap<T>(
   baseline: Record<string, BaselineEntry>,
   bumpHlc: () => string,
   pendingDeletes: Record<string, string> = {},
+  hashValue: (value: T) => string = hashEntity,
 ): Record<string, SyncEntityRecord<T>> {
   const changes: Record<string, SyncEntityRecord<T>> = {}
 
   for (const [id, value] of Object.entries(current)) {
-    const hash = hashEntity(value)
+    const hash = hashValue(value)
     const prev = baseline[id]
     if (!prev || prev.deleted || prev.hash !== hash) {
       changes[id] = { hlc: bumpHlc(), value }
@@ -365,8 +388,9 @@ export function resolveEntityMap<T>(
   baseline: Record<string, BaselineEntry>,
   localChanges: Record<string, SyncEntityRecord<T>>,
   remoteChanges: Record<string, SyncEntityRecord<T>>,
-  options: { preferRemoteOnFirstSyncConflict?: boolean } = {},
+  options: { preferRemoteOnFirstSyncConflict?: boolean; hashValue?: (value: T) => string } = {},
 ): MergedMapResult<T> {
+  const hashValue = options.hashValue ?? hashEntity
   const allIds = new Set([
     ...Object.keys(current),
     ...Object.keys(baseline),
@@ -401,10 +425,11 @@ export function resolveEntityMap<T>(
         nextBaseline[id] = { hlc: remote.hlc, hash: '', deleted: true }
         if (id in current) changed = true
       } else {
-        items[id] = remote.value
-        const remoteHash = hashEntity(remote.value)
+        const remoteHash = hashValue(remote.value)
         nextBaseline[id] = { hlc: remote.hlc, hash: remoteHash }
-        if (!(id in current) || hashEntity(current[id]) !== remoteHash) {
+        const sameContent = id in current && hashValue(current[id]) === remoteHash
+        items[id] = sameContent ? current[id] : remote.value
+        if (!sameContent) {
           changed = true
           remoteUpdatedIds.add(id)
         }
@@ -418,7 +443,7 @@ export function resolveEntityMap<T>(
         nextBaseline[id] = { hlc: localChange.hlc, hash: '', deleted: true }
       } else {
         items[id] = localChange.value
-        nextBaseline[id] = { hlc: localChange.hlc, hash: hashEntity(localChange.value) }
+        nextBaseline[id] = { hlc: localChange.hlc, hash: hashValue(localChange.value) }
       }
       continue
     }
@@ -476,6 +501,31 @@ export function extractSyncSettingsPreferences(settings: AppSettings): SyncSetti
     ...pickSettingFields(settings, SYNC_PREFERENCE_SETTING_KEYS),
     profileOrder: settings.profiles.map((p) => p.id),
   }
+}
+
+// 这两版基线未保存字段清单，需要按当时的同步范围还原哈希。
+const PREFERENCE_KEYS_0_9_11: readonly string[] = [
+  'providerOrder', 'clearInputAfterSubmit', 'persistInputOnRestart', 'reuseTaskApiProfileTemporarily',
+  'alwaysShowRetryButton', 'saveTasksToActiveFavoriteCollection', 'retryMode', 'allowPromptRewrite',
+  'imagePromptHints', 'taskCompletionNotification', 'autoCheckUpdate', 'enterSubmit', 'privacyModeShortcut',
+  'colorMode', 'uiFont', 'uiFontName', 'monoFont', 'monoFontName', 'showBatchPrompt', 'batchPromptEnabled',
+  'batchPromptMode', 'batchPromptConcurrencyLimited', 'batchPromptConcurrency', 'referenceImageEditAction',
+  'zipDownloadRoutes', 'agentScrollToBottomAfterSubmit', 'agentMaxToolRounds', 'agentWebSearch',
+  'agentMathFormattingPrompt', 'agentApiConfigMode', 'agentTextProfileId', 'agentImageProfileId', 'activeProfileId',
+]
+const PREFERENCE_KEYS_0_10_0: readonly string[] = [...PREFERENCE_KEYS_0_9_11, 'showTaskNavigationBar', 'language']
+
+/** 只有缺失字段都取默认值且其余内容匹配时，才沿用旧基线的时钟。 */
+export function upgradePreferenceBaseline(prefs: SyncSettingsPreferences, baseline: SyncBaseline['settingsPrefs']) {
+  if (!baseline || baseline.deleted) return baseline
+  for (const keys of baseline.keys ? [baseline.keys] : [PREFERENCE_KEYS_0_10_0, PREFERENCE_KEYS_0_9_11]) {
+    const added = SYNC_PREFERENCE_SETTING_KEYS.filter((key) => !keys.includes(key))
+    if (!added.length || added.some((key) => stableStringify(prefs[key]) !== stableStringify(DEFAULT_SETTINGS[key]))) continue
+    const previous: Partial<SyncSettingsPreferences> = { ...prefs }
+    for (const key of added) delete previous[key]
+    if (hashEntity(previous) === baseline.hash) return { ...baseline, hash: hashEntity(prefs) }
+  }
+  return baseline
 }
 
 export function gzipJson(value: unknown): Uint8Array {

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
-import type { AgentConversation, AgentInputDraft, ApiProfile, AppSettings, BatchProgress, PresetConfig, AppMode, SyncConfig, TaskParams, InputImage, MaskDraft, LightboxContext, SketchBoardRequest, TaskRecord, FavoriteCollection } from '../types'
+import type { AgentConversation, AgentInputDraft, ApiProfile, AppSettings, BatchProgress, DetailTaskSource, PresetConfig, AppMode, SyncConfig, TaskParams, InputImage, MaskDraft, LightboxContext, SketchBoardRequest, TaskRecord, FavoriteCollection } from '../types'
 import { DEFAULT_PARAMS } from '../types'
 import { DEFAULT_SYNC_CONFIG, normalizeSyncConfig } from '../lib/syncConfig'
 import {
@@ -26,36 +26,44 @@ import { DEFAULT_FAVORITE_COLLECTION_ID, createDefaultFavoriteCollection, ensure
 import { type PersistedAppState, createPersistedState, migratePersistedState, normalizePersistedState } from '../lib/persistedState'
 import { getGeneratedImageCount } from '../lib/taskState'
 import { isTauri } from '../lib/platform'
+import { getApiProfileDisplayName } from '../lib/profileDisplay'
+import { isPlainRecord } from '../lib/isRecord'
+import { getLanguage, readSavedLanguageMode, setLanguageMode, t, translateMessage } from '../lib/i18n'
 import { useSettingsDataTransfer } from '../lib/dataProgress'
 import { tauriStorage } from '../lib/tauriStorage'
 import { createPrivacyModeState, isPrivacyHiddenConversation, restorePrivacyInputState, type PrivacyModeState } from '../lib/privacyMode'
 
 const AGENT_CONVERSATION_TITLE_MAX_LENGTH = 28
 const ERROR_TOAST_MAX_LENGTH = 80
+const ERROR_TOAST_MAX_LENGTH_EN = 200
+const ZH_ERROR_TOAST_TITLE_RE = /(?:失败|错误|异常|报错|无法|不能|超时|中断|断开|请先|请输入|已达上限|不存在|已丢失)$/
+const EN_ERROR_TOAST_TITLE_RE = /(?:^Could not | failed$)/i
 
 export type ToastType = 'info' | 'success' | 'warning' | 'error'
 
 export function getErrorToastMessage(message: string): string {
   const text = message.trim()
-  if (!text) return '操作失败'
+  if (!text) return t('state.operationFailed')
 
-  const firstLine = text.split(/\r?\n/)[0]?.trim() ?? ''
+  const isEn = getLanguage() === 'en'
+  const maxLength = isEn ? ERROR_TOAST_MAX_LENGTH_EN : ERROR_TOAST_MAX_LENGTH
+  const lines = text.split(/\r?\n/)
+  const firstLine = lines[0]?.trim() ?? ''
   const separatorIndex = firstLine.search(/[：:]/)
   if (separatorIndex > 0) {
     const title = firstLine.slice(0, separatorIndex).trim()
-    if (isErrorToastTitle(title)) return title
+    if (ZH_ERROR_TOAST_TITLE_RE.test(title)) return title
+    if (isEn && (lines.length > 1 || firstLine.length > maxLength) && title.length <= maxLength && EN_ERROR_TOAST_TITLE_RE.test(title)) {
+      return title
+    }
   }
 
-  if (firstLine.length > ERROR_TOAST_MAX_LENGTH) return '操作失败，请查看详情'
-  return firstLine || '操作失败'
+  if (firstLine.length > maxLength) return t('state.operationFailedSeeDetails')
+  return firstLine || t('state.operationFailed')
 }
 
 function getToastMessage(message: string, type: ToastType): string {
   return type === 'error' ? getErrorToastMessage(message) : message
-}
-
-function isErrorToastTitle(title: string): boolean {
-  return /(?:失败|错误|异常|报错|无法|不能|超时|中断|断开|请先|请输入|已达上限|不存在|已丢失)$/.test(title)
 }
 
 export type SettingsTab = 'general' | 'appearance' | 'agent' | 'skill' | 'api' | 'sync' | 'data' | 'about'
@@ -88,6 +96,14 @@ export function isAgentTask(task: TaskRecord) {
 
 export function countSuccessfulOutputImages(tasks: TaskRecord[]) {
   return tasks.reduce((count, task) => count + (task.status === 'done' && !isAgentTask(task) ? getGeneratedImageCount(task) : 0), 0)
+}
+
+export function translateAgentProfileValidationError(error: { profile: ApiProfile | null; message: string }) {
+  const profileLabel = error.profile ? `「${error.profile.name}」` : ''
+  const localized = error.profile && error.message.startsWith(profileLabel)
+    ? `「${getApiProfileDisplayName(error.profile)}」${error.message.slice(profileLabel.length)}`
+    : error.message
+  return translateMessage(localized)
 }
 
 export function getAgentProfileValidationError(settings: AppSettings, textProfile = getAgentTextApiProfile(settings), imageProfile = getAgentImageApiProfile(settings)): { profile: ApiProfile | null; message: string } | null {
@@ -188,9 +204,18 @@ function mergePersistedState(persistedState: unknown, currentState: AppState): A
   const plan = normalizePersistedState(persistedState, currentState)
   if (!plan) return currentState
   if (plan.shouldMigrateAgentConversations) agentConversationMigrationPending = true
+  // 持久化设置尚无 language 字段时，沿用独立的本地语言记录，避免首次水合覆盖原有选择
+  const rawSettings = isPlainRecord(persistedState) && isPlainRecord(persistedState.settings)
+    ? persistedState.settings
+    : null
+  const savedLanguage = rawSettings && !('language' in rawSettings) ? readSavedLanguageMode() : null
+  const settings = savedLanguage
+    ? { ...plan.state.settings, language: savedLanguage }
+    : plan.state.settings
   return {
     ...currentState,
     ...plan.state,
+    settings,
     activeFavoriteCollectionId: null,
     favoritePickerTaskIds: null,
   }
@@ -319,7 +344,10 @@ export interface AppState {
 
   // 界面
   detailTaskId: string | null
-  setDetailTaskId: (id: string | null) => void
+  detailTaskSource: DetailTaskSource | null
+  detailTaskImageIndex: number
+  setDetailTaskId: (id: string | null, source?: DetailTaskSource | null, imageIndex?: number) => void
+  setDetailTaskImageIndex: (index: number) => void
   lightboxImageId: string | null
   lightboxImageList: string[]
   /** 预览参考图时对应的提示词，按图片在列表中的位置取其评论；为空时不显示评论 */
@@ -497,21 +525,22 @@ export const useStore = create<AppState>()(
           : null
         if (activeTextIssue?.kind === 'unsupported-profile' || activeTextIssue?.kind === 'native-gemini-text') {
           const isUnsupportedNativeText = activeTextIssue.kind === 'native-gemini-text'
+          const profileName = getApiProfileDisplayName(activeProfile)
           const reasonLine = isUnsupportedNativeText
-            ? `当前配置「${activeProfile.name}」选中的文本模型不支持原生 Agent 模式。`
+            ? t('state.theTextModelSelectedInDoesNot', { profileName })
             : supportsResponsesApi(activeProfile.provider)
-              ? `当前配置「${activeProfile.name}」使用的是 Images API，仅支持生成图片，不支持原生 Agent 模式。`
-              : `当前配置「${activeProfile.name}」所属的服务商不支持原生 Agent 模式。`
+              ? t('state.usesTheImagesApiWhichOnlyGenerates', { profileName })
+              : t('state.theProviderForDoesNotSupportNative', { profileName })
           const nativeOption = isUnsupportedNativeText
-            ? '2. 或在「设置 → API 配置」中切换为支持 Responses API 的文本模型。'
+            ? t('state.2InSettingsApiConfigurationChooseA')
             : supportsResponsesApi(activeProfile.provider)
-              ? '2. 或在「设置 → API 配置」中将当前配置调整为 Responses API，或切换/新建支持 Responses API 的配置。'
-              : '2. 或在「设置 → API 配置」中切换/新建一个支持原生 Agent 的 Responses API 配置。'
+              ? t('state.2InSettingsApiConfigurationChangeThis')
+              : t('state.2InSettingsApiConfigurationSelectOr')
           state.setConfirmDialog({
-            title: '当前配置不支持原生 Agent 模式',
-            message: `${reasonLine}\n\n你可以任选以下方式使用 Agent：\n1. 前往「设置 → Agent 配置」，将「使用独立的 API 配置」切换为「混合」模式，用一个文本模型配置驱动当前图像模型；\n${nativeOption}`,
-            confirmText: '前往 Agent 配置',
-            cancelText: '取消',
+            title: t('state.thisConfigurationDoesNotSupportNativeAgent'),
+            message: `${reasonLine}\n\n${t('state.youCanUseAgentInEitherOf')}\n${nativeOption}`,
+            confirmText: t('state.openAgentConfiguration'),
+            cancelText: t('common.cancel'),
             action: () => {
               useStore.getState().setShowSettings(true, 'agent')
             },
@@ -519,32 +548,26 @@ export const useStore = create<AppState>()(
           return
         }
 
-        if (settings.agentApiConfigMode !== 'off') {
-          state.setConfirmDialog({
-            title: 'Agent API 配置不完整',
-            message: `${agentValidationError.message}\n\n请在「设置 → Agent 配置」中选择或调整可用配置。`,
-            confirmText: '去设置',
-            cancelText: '取消',
-            action: () => {
-              useStore.getState().setShowSettings(true, 'agent')
-            },
-          })
-          return
-        }
-
+        const separateConfig = settings.agentApiConfigMode !== 'off'
+        const advice = separateConfig
+          ? t('state.selectOrEditAWorkingConfigurationIn')
+          : t('state.youCanAlsoSetUseSeparateApi')
         state.setConfirmDialog({
-          title: 'Agent API 配置不完整',
-          message: `${agentValidationError.message}\n\n你也可以前往「设置 → Agent 配置」将「使用独立的 API 配置」切换为「混合」模式，用一个文本模型配置驱动当前图像模型。`,
-          confirmText: '去设置',
-          cancelText: '取消',
+          title: t('state.agentApiConfigurationIsIncomplete'),
+          message: `${translateAgentProfileValidationError(agentValidationError)}\n\n${advice}`,
+          confirmText: t('state.openSettings'),
+          cancelText: t('common.cancel'),
           action: () => {
-            useStore.getState().setShowSettings(true, 'api')
+            useStore.getState().setShowSettings(true, separateConfig ? 'agent' : 'api')
           },
         })
       },
 
       // 设置
-      settings: { ...DEFAULT_SETTINGS },
+      settings: {
+        ...DEFAULT_SETTINGS,
+        language: readSavedLanguageMode() ?? DEFAULT_SETTINGS.language,
+      },
       syncConfig: DEFAULT_SYNC_CONFIG,
       setSyncConfig: (patch) => set((st) => ({
         syncConfig: normalizeSyncConfig({
@@ -573,41 +596,46 @@ export const useStore = create<AppState>()(
       restorePresetProvider: (id) => set((state) => ({
         dismissedPresetProviderIds: state.dismissedPresetProviderIds.filter((item) => item !== id),
       })),
-      setSettings: (s) => set((st) => {
-        const previous = normalizeSettings(st.settings)
-        const incoming = s as Partial<AppSettings>
-        const hasLegacyOverrides = LEGACY_ACTIVE_PROFILE_SETTING_KEYS.some((key) => incoming[key] !== undefined)
-        const merged = normalizeSettings({ ...previous, ...incoming })
-        if (hasLegacyOverrides && incoming.profiles === undefined) {
-          merged.profiles = merged.profiles.map((profile) => {
-            if (profile.id !== merged.activeProfileId) return profile
-            const next = { ...profile }
-            for (const key of LEGACY_ACTIVE_PROFILE_SETTING_KEYS) {
-              const value = incoming[key]
-              if (value === undefined) continue
-              if (key === 'apiMode') {
-                if (value === 'images' || value === 'responses') next.apiMode = value
-              } else {
-                Object.assign(next, { [key]: value })
+      setSettings: (s) => {
+        let changedLanguage: AppSettings['language'] | null = null
+        set((st) => {
+          const previous = normalizeSettings(st.settings)
+          const incoming = s as Partial<AppSettings>
+          const hasLegacyOverrides = LEGACY_ACTIVE_PROFILE_SETTING_KEYS.some((key) => incoming[key] !== undefined)
+          const merged = normalizeSettings({ ...previous, ...incoming })
+          if (hasLegacyOverrides && incoming.profiles === undefined) {
+            merged.profiles = merged.profiles.map((profile) => {
+              if (profile.id !== merged.activeProfileId) return profile
+              const next = { ...profile }
+              for (const key of LEGACY_ACTIVE_PROFILE_SETTING_KEYS) {
+                const value = incoming[key]
+                if (value === undefined) continue
+                if (key === 'apiMode') {
+                  if (value === 'images' || value === 'responses') next.apiMode = value
+                } else {
+                  Object.assign(next, { [key]: value })
+                }
               }
-            }
-            return next
-          })
-        }
-        const effectiveDismissedPresetProviderIds = st.dismissedPresetProviderIds.filter((id) =>
-          !isPresetProviderDeletionPrevented(id, previous.profiles),
-        )
-        const settings = normalizeSettings(enforcePresetConfigPolicy(merged, {
-          dismissedPresetProviderIds: effectiveDismissedPresetProviderIds,
-        }))
-        const shouldClearReusedProfile = st.reusedTaskApiProfileId && settings.activeProfileId === st.reusedTaskApiProfileId
-        return {
-          settings,
-          ...(shouldClearReusedProfile
-            ? { reusedTaskApiProfileId: null, reusedTaskApiProfileName: null, reusedTaskApiProfileMissing: false, reusedTaskApiModel: null }
-            : {}),
-        }
-      }),
+              return next
+            })
+          }
+          const effectiveDismissedPresetProviderIds = st.dismissedPresetProviderIds.filter((id) =>
+            !isPresetProviderDeletionPrevented(id, previous.profiles),
+          )
+          const settings = normalizeSettings(enforcePresetConfigPolicy(merged, {
+            dismissedPresetProviderIds: effectiveDismissedPresetProviderIds,
+          }))
+          if (settings.language !== previous.language) changedLanguage = settings.language
+          const shouldClearReusedProfile = st.reusedTaskApiProfileId && settings.activeProfileId === st.reusedTaskApiProfileId
+          return {
+            settings,
+            ...(shouldClearReusedProfile
+              ? { reusedTaskApiProfileId: null, reusedTaskApiProfileName: null, reusedTaskApiProfileMissing: false, reusedTaskApiModel: null }
+              : {}),
+          }
+        })
+        if (changedLanguage) setLanguageMode(changedLanguage)
+      },
       dismissedCodexCliPrompts: [],
       dismissCodexCliPrompt: (key) => set((st) => ({
         dismissedCodexCliPrompts: st.dismissedCodexCliPrompts.includes(key)
@@ -819,7 +847,7 @@ export const useStore = create<AppState>()(
         }
         return {
           agentConversations: state.agentConversations.map((item) => item === conversation
-            ? { ...item, ...selectAgentBranch(item, roundId), updatedAt: Date.now() } : item),
+            ? { ...item, ...selectAgentBranch(item, roundId) } : item),
           agentInputDrafts: drafts,
           ...(visible ? { agentEditingRoundId: null, ...restoreAgentInputDraftState(drafts, conversationId) } : {}),
         }
@@ -940,13 +968,20 @@ export const useStore = create<AppState>()(
 
       // 界面
       detailTaskId: null,
-      setDetailTaskId: (detailTaskId) => {
+      detailTaskSource: null,
+      detailTaskImageIndex: 0,
+      setDetailTaskId: (detailTaskId, source = null, imageIndex = 0) => {
         if (detailTaskId) {
           blurActiveElement()
           dismissAllTooltips()
         }
-        set({ detailTaskId })
+        set({
+          detailTaskId,
+          detailTaskSource: detailTaskId ? source : null,
+          detailTaskImageIndex: detailTaskId ? Math.max(0, imageIndex) : 0,
+        })
       },
+      setDetailTaskImageIndex: (index) => set({ detailTaskImageIndex: Math.max(0, index) }),
       lightboxImageId: null,
       lightboxImageList: [],
       lightboxCommentPrompt: null,
@@ -1016,7 +1051,7 @@ export const useStore = create<AppState>()(
             ...restorePrivacyInputState(state.privacyMode.inputSnapshot, state),
           })
           const stopped = state.privacyMode.stoppedBatchPrompts
-          if (stopped > 0) get().showToast(`进入隐私模式时停止了批量提交，${stopped} 条提示词未提交`, 'info')
+          if (stopped > 0) get().showToast(t('state.privacyModeStoppedTheBatchPromptsWere', { count: stopped }), 'info')
           return
         }
 
@@ -1058,6 +1093,8 @@ export const useStore = create<AppState>()(
             settingsModalEpoch: state.settingsModalEpoch + 1,
           }),
           detailTaskId: null,
+          detailTaskSource: null,
+          detailTaskImageIndex: 0,
           lightboxImageId: null,
           lightboxImageList: [],
           lightboxCommentPrompt: null,

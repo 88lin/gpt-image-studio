@@ -16,6 +16,7 @@ import {
 import { findEquivalentApiProfile, mergeImportedSettings } from '../providers/presetMerge'
 import { normalizeSettings } from '../store/settingsSchema'
 import { isRecord } from './isRecord'
+import { t } from '../i18n'
 import { getPresetProfile, isPresetConfigOnlyEnabled, isPresetConfigParamsLocked, isPresetProfile, isPresetProfileLocked } from './presetConfig'
 
 const URL_SETTING_KEYS = ['settings', 'profileId', 'apiUrl', 'apiKey', 'codexCli', 'apiMode', 'model', 'imageGenerationModel', 'profileName', 'reasoningEffort', 'streamImages', 'streamPartialImages', 'transparentBackgroundMethod', 'svgModel', 'svgReasoningEffort', 'responseFormatB64Json', 'showInModelList', 'timeout']
@@ -39,7 +40,7 @@ export function getUrlSettingsPayload(searchParams: URLSearchParams, validate = 
       for (const profile of value.profiles) {
         if (isRecord(profile) && typeof profile.provider === 'string' && !isBuiltInProvider(profile.provider)
           && !providers.some((p) => p.id === profile.provider)) {
-          throw new Error(`分享配置引用了不存在的服务商「${profile.provider}」`)
+          throw new Error(t('settingsMessages.sharedConfigReferencesUnknownProvider', { provider: profile.provider }))
         }
       }
     }
@@ -71,6 +72,7 @@ function ensureUrlSettingsProfileIds(value: { profiles?: unknown, customProvider
   const usedIds = new Set(current.profiles.map((profile) => profile.id))
   const explicitIds = new Set<string>()
   const emittedIds = new Set<string>()
+  const defaultName = t('providers.urlParamConfiguration')
   for (const item of value.profiles) {
     const id = isRecord(item) && typeof item.id === 'string' ? item.id.trim() : ''
     if (id) {
@@ -82,23 +84,32 @@ function ensureUrlSettingsProfileIds(value: { profiles?: unknown, customProvider
     ...value,
     profiles: value.profiles.map((profile) => {
       if (!isRecord(profile)) return profile
+      const hasName = typeof profile.name === 'string' && Boolean(profile.name.trim())
       if (typeof profile.id === 'string' && profile.id.trim() && !emittedIds.has(profile.id.trim())) {
-        emittedIds.add(profile.id.trim())
-        return { ...profile, id: profile.id.trim() }
+        const id = profile.id.trim()
+        emittedIds.add(id)
+        const existing = !hasName ? current.profiles.find((saved) => saved.id === id) : undefined
+        return { ...profile, id, ...(!hasName && { name: existing?.name ?? defaultName }) }
       }
       if (typeof profile.id !== 'string' || !profile.id.trim()) {
         const normalized = normalizeSettings({ customProviders: value.customProviders, profiles: [profile] }).profiles[0]
-        const contentKey = query ? getApiProfileDedupKey : getApiProfileContentKey
+        const contentKey = query
+          ? getApiProfileDedupKey
+          : (item: ApiProfile) => getApiProfileContentKey(hasName ? item : { ...item, name: '' })
         const key = contentKey(normalized)
         const existing = current.profiles.find((saved) =>
           !explicitIds.has(saved.id) && !emittedIds.has(saved.id)
           && (!query?.name || saved.name.trim() === query.name) && contentKey(saved) === key)
         if (existing) {
           emittedIds.add(existing.id)
-          return { ...profile, id: existing.id }
+          return { ...profile, id: existing.id, ...(!hasName && { name: existing.name }) }
         }
       }
-      return { ...profile, id: createImportedProfileId(typeof profile.provider === 'string' ? profile.provider : 'openai', usedIds) }
+      return {
+        ...profile,
+        id: createImportedProfileId(typeof profile.provider === 'string' ? profile.provider : 'openai', usedIds),
+        ...(!hasName && { name: defaultName }),
+      }
     }),
   }
 }
@@ -300,7 +311,7 @@ function buildRegularSettingsFromUrlParams(current: AppSettings, searchParams: U
   const defaults = provider === 'openai'
     ? createDefaultOpenAIProfile({ apiMode, model: getDefaultModelForMode(apiMode) })
     : { apiKey: '', apiProxy: false, ...(supportsResponsesApi(provider) ? { imageGenerationModel: DEFAULT_IMAGES_MODEL } : {}) }
-  const profile = { ...defaults, provider, name: 'URL 参数配置', ...patch, id }
+  const profile = { ...defaults, provider, name: t('providers.urlParamConfiguration'), ...patch, id }
   if (target) return updateProfile(target.id, { ...normalizeApiProfile(profile), isDefault: target.isDefault })
   return mergeUrlSettings(settings, ensureUrlSettingsProfileIds({ profiles: [profile] }, settings, patch), patch)
 }

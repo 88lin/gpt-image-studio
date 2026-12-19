@@ -1,6 +1,6 @@
 import { IMAGE_THINKING_LEVELS, MAX_INPUT_IMAGES, type ApiProfile, type CustomProviderDefinition, type CustomProviderImageSize, type TaskParams } from '../../types'
 import {
-  CODEX_CLI_SIZE_LIMIT_TEXT, SEEDREAM_RESOLUTIONS, SEEDREAM_SIZE_LIMIT_TEXT, SIZE_LIMIT_TEXT, SIZE_RATIOS, SIZE_TIERS,
+  CODEX_CLI_SIZE_LIMIT_TEXT, SEEDREAM_AUTO_RESOLUTIONS, SEEDREAM_RESOLUTIONS, SEEDREAM_SIZE_LIMIT_TEXT, SIZE_LIMIT_TEXT, SIZE_RATIOS, SIZE_TIERS,
   calculateImageSize, getSeedreamRatioSize, normalizeCodexCliImageSize, normalizeImageSize, normalizeSeedreamImageSize,
 } from '../../lib/size'
 import { customProviderSupportsNativeTransparentBackground } from './customCapabilities'
@@ -133,8 +133,12 @@ export function usesResponsesApi(profile: Pick<ApiProfile, 'provider' | 'apiMode
   return supportsResponsesApi(profile.provider) && profile.apiMode === 'responses' && !getImageModelFamily(profile) && !usesNativeGeminiTextApi(profile)
 }
 
+export function usesGrokImageApi(profile: ApiProfile) {
+  return (supportsResponsesApi(profile.provider) || profile.provider === 'xai' || profile.provider === 'sb2api-async') && getImageModelFamily(profile) === 'grok'
+}
+
 export function getProviderOutputFormat(profile: ApiProfile): 'jpeg' | undefined {
-  if ((supportsResponsesApi(profile.provider) || profile.provider === 'xai') && getImageModelFamily(profile) === 'grok') return 'jpeg'
+  if (usesGrokImageApi(profile)) return 'jpeg'
 }
 
 export function supportsGrokQuality(model: string) {
@@ -338,7 +342,7 @@ export function getSeedreamSize(params: TaskParams) {
 
 /** 尺寸弹窗选中的结果：档位写回分辨率并交给模型定比例，宽高则固定为自定义尺寸 */
 export function getSeedreamSizeParams(size: string): Partial<TaskParams> {
-  return (SEEDREAM_RESOLUTIONS as readonly string[]).includes(size) ? { size, aspect_ratio: 'auto', resolution: size } : { size, aspect_ratio: 'custom', resolution: undefined }
+  return (SEEDREAM_AUTO_RESOLUTIONS as readonly string[]).includes(size) ? { size, aspect_ratio: 'auto', resolution: size } : { size, aspect_ratio: 'custom', resolution: undefined }
 }
 
 export function resolveModelSpec(profile: ApiProfile, options: { maps?: (param: string) => boolean; customImageSize?: CustomProviderImageSize } = {}): ResolvedModelCapabilities {

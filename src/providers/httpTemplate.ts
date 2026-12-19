@@ -2,19 +2,19 @@ import type {
   ApiProfile, CustomProviderDefinition, CustomProviderPollMapping, CustomProviderResultMapping,
   CustomProviderSubmitMapping, TaskParams,
 } from '../types'
-import { getByPath, getProviderOutputFormat, resolveCustomProviderModel, type resolveImageSpec } from '../domain/image'
+import { getByPath, resolveCustomProviderModel, supportsResponsesApi, usesGrokImageApi, type resolveImageSpec } from '../domain/image'
 import type { ProviderApiVersion } from './types'
-import { supportsResponsesApi } from '../domain/image/modelCatalog'
 import { shouldReturnBase64 } from './profileConfig'
 import { dataUrlToBlob, imageDataUrlToPngBlob, maskDataUrlToPngBlob } from '../lib/canvasImage'
 import { buildProfileApiUrl, readClientDevProxyConfig, shouldUseApiProxy } from '../lib/devProxy'
 import {
   assertImageInputPayloadSize, assertMaskEditFileSize, collectGeneratedImages, createTimedImageRequest,
-  getApiErrorMessage, getDataUrlEncodedByteSize, getSvgOptions, isDataUrl, isHttpUrl,
-  maybeAppendStreamingHint, maybeAppendTransparentBackgroundHint, MIME_MAP, normalizeBase64Image,
+  getApiErrorMessage, getDataUrlEncodedByteSize, getImageResponseMime, getSvgOptions, isDataUrl, isHttpUrl,
+  maybeAppendStreamingHint, maybeAppendTransparentBackgroundHint, normalizeBase64Image,
   PROMPT_REWRITE_GUARD_PREFIX, type CallApiOptions, type CallApiResult,
 } from './imagePipeline'
 import { isRecord } from '../lib/isRecord'
+import { t } from '../i18n'
 import { apiFetch, FetchConnectError } from '../lib/platform'
 
 type ImageOutputOptions = ReturnType<typeof resolveImageSpec>['output']
@@ -128,6 +128,7 @@ export function createCustomProviderContext(opts: CallApiOptions, profile: ApiPr
     svg: svg && profile.provider === 'sb2api-async' && opts.inputImageDataUrls.length ? JSON.stringify(svg) : svg,
   }
 
+  const images = usesGrokImageApi(profile) ? opts.inputImageDataUrls.map((url) => ({ type: 'image_url', url })) : []
   const inputImageUrls = opts.inputImageUrls?.map((url) => isHttpUrl(url) ? url : undefined)
   return {
     profile,
@@ -136,6 +137,7 @@ export function createCustomProviderContext(opts: CallApiOptions, profile: ApiPr
     size: { pixels: typeof values.size === 'string' && /^[1-9]\d*x[1-9]\d*$/.test(values.size) ? values.size : undefined },
     mode: mode === 'edit' ? 'image-to-image' : 'text-to-image',
     resolution: typeof values.resolution === 'string' ? { upper: values.resolution, lower: values.resolution.toLowerCase() } : undefined,
+    grok: images.length === 1 ? { image: images[0] } : images.length > 1 ? { images } : undefined,
     inputImages: {
       dataUrls: opts.inputImageDataUrls.length ? opts.inputImageDataUrls : undefined,
       base64: opts.inputImageDataUrls.length ? opts.inputImageDataUrls.map((url) => url.replace(/^data:[^;]+;base64,/, '')) : undefined,
@@ -354,8 +356,8 @@ export async function getCustomQueuedImageResult(
   apiVersion: ProviderApiVersion = 'v1',
 ): Promise<CallApiResult> {
   customProvider = resolveCustomProviderModel(customProvider, profile.model)
-  if (!customProvider.poll) throw new Error('自定义异步任务缺少 poll 配置')
-  const mime = MIME_MAP[getProviderOutputFormat(profile) ?? params.output_format] || 'image/png'
+  if (!customProvider.poll) throw new Error(t('runtimeErrors.customAsyncTaskMissingPoll'))
+  const mime = getImageResponseMime(profile, params)
   return pollCustomTaskResult(profile, customProvider.poll, taskId, mime, signal, apiVersion)
 }
 
@@ -366,7 +368,7 @@ export async function callCustomHttpImageApi(
   output: ImageOutputOptions,
 ): Promise<CallApiResult> {
   const context = createCustomProviderContext(opts, profile, output)
-  const mime = MIME_MAP[opts.params.output_format] || 'image/png'
+  const mime = getImageResponseMime(profile, opts.params)
   const { controller, timer: timeoutId, dispose } = createTimedImageRequest(profile.timeout, opts.signal)
 
   try {
@@ -374,13 +376,13 @@ export async function callCustomHttpImageApi(
     const useApiProxy = shouldUseApiProxy(profile.apiProxy, proxyConfig)
     const submitMapping = request.submit
     if (useApiProxy && (submitMapping.taskIdPath || request.poll)) {
-      throw new Error('API 代理暂不支持使用异步任务的自定义服务商。请关闭 API 代理，或改用同步返回图片的自定义服务商配置。')
+      throw new Error(t('runtimeErrors.apiProxyDoesNotSupportAsyncCustomProvider'))
     }
     const submitPayload = await submitCustomRequest(request, opts, profile, controller, proxyConfig, useApiProxy, context)
     const taskIdValue = submitMapping.taskIdPath ? getByPath(submitPayload, submitMapping.taskIdPath) : undefined
     const taskId = typeof taskIdValue === 'string' ? taskIdValue.trim() : String(taskIdValue ?? '').trim()
     if (submitMapping.taskIdPath && !taskId) {
-      throw Object.assign(new Error('无法从响应中提取异步任务 ID，请查看原始响应内容确认接口实际返回的数据结构，并根据 API 文档调整「自定义服务商」配置中的 taskIdPath。'), {
+      throw Object.assign(new Error(t('runtimeErrors.couldNotExtractAsyncTaskId')), {
         rawResponsePayload: JSON.stringify(submitPayload, null, 2),
       })
     }
@@ -389,7 +391,7 @@ export async function callCustomHttpImageApi(
       opts.onResultReceived?.()
       return await extractCustomImages(submitPayload, submitMapping.result ?? {}, mime, opts.signal, profile.timeout)
     }
-    if (!request.poll) throw new Error('异步接口返回了 task_id，但服务商配置缺少 poll')
+    if (!request.poll) throw new Error(t('runtimeErrors.asyncApiReturnedTaskIdWithoutPoll'))
     clearTimeout(timeoutId)
     opts.onCustomTaskEnqueued?.({ taskId })
     return await pollCustomTaskResult(profile, request.poll, taskId, mime, controller.signal)

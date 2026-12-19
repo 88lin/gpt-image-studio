@@ -36,25 +36,32 @@ export default defineConfig(async ({ command, mode }) => {
         apply: 'build',
         transformIndexHtml: {
           order: 'post',
-          handler(_html, { bundle }) {
+          handler(_html, { bundle, path }) {
             if (process.env.TAURI_ENV_PLATFORM || !bundle) return
             // 预取主模块与入口并行，执行顺序仍由入口控制。
             const app = Object.values(bundle).find((chunk) =>
               chunk.type === 'chunk' && chunk.moduleIds.some((id) => id.endsWith('/src/App.tsx')),
             )
             if (!app) return
-            return [{ tag: 'link', attrs: { rel: 'modulepreload', href: `./${app.fileName}`, crossorigin: true }, injectTo: 'head' }]
+            const prefix = path.startsWith('/en/') ? '../' : './'
+            return [{ tag: 'link', attrs: { rel: 'modulepreload', href: `${prefix}${app.fileName}`, crossorigin: true }, injectTo: 'head' }]
           },
         },
       },
     ],
     base: './',
+    build: {
+      rollupOptions: {
+        input: { main: resolve('index.html'), en: resolve('en/index.html') },
+      },
+    },
     envDir,
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version),
       __DEV_PROXY_CONFIG__: JSON.stringify(devProxyConfig),
     },
     test: {
+      setupFiles: ['./src/test/setup.ts'],
       // 关闭 Node 原生存储，让 jsdom 提供 localStorage。
       execArgv: process.allowedNodeEnvironmentFlags.has('--no-webstorage') ? ['--no-webstorage']
         : process.allowedNodeEnvironmentFlags.has('--no-experimental-webstorage') ? ['--no-experimental-webstorage'] : [],

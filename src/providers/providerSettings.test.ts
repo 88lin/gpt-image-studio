@@ -168,6 +168,15 @@ describe('normalizeSettings', () => {
     expect(normalizeSettings({ colorMode: 'bogus' }).colorMode).toBe('system')
   })
 
+  it('defaults language to auto and drops invalid values', () => {
+    expect(DEFAULT_SETTINGS.language).toBe('auto')
+    expect(normalizeSettings({}).language).toBe('auto')
+    expect(normalizeSettings({ language: 'zh-CN' }).language).toBe('zh-CN')
+    expect(normalizeSettings({ language: 'en' }).language).toBe('en')
+    expect(normalizeSettings({ language: 'auto' }).language).toBe('auto')
+    expect(normalizeSettings({ language: 'ja-JP' }).language).toBe('auto')
+  })
+
   it('defaults font settings to following the deployment for old data', () => {
     const settings = normalizeSettings({ enterSubmit: true })
 
@@ -481,7 +490,7 @@ describe('homepage model groups', () => {
 
     expect(active.model).toBe('m3')
     expect(getApiProfileModelGroups(settings, active.id, false)).toEqual([
-      { profileId: 'b', name: 'b', providerLabel: 'OpenAI', models: ['m2', 'm3'] },
+      { profileId: 'b', name: 'b', provider: 'openai', providerLabel: 'OpenAI', models: ['m2', 'm3'] },
     ])
   })
 
@@ -494,7 +503,7 @@ describe('homepage model groups', () => {
 
     expect(active.model).toBe('m3')
     expect(getApiProfileModelGroups(settings, active.id, false)).toEqual([
-      { profileId: 'b', name: 'b', providerLabel: 'OpenAI', models: ['m2', 'm3'] },
+      { profileId: 'b', name: 'b', provider: 'openai', providerLabel: 'OpenAI', models: ['m2', 'm3'] },
     ])
   })
 })

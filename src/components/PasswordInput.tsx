@@ -1,4 +1,5 @@
 import { useState, type InputHTMLAttributes } from 'react'
+import { t, useLanguage } from '../lib/i18n'
 import { EyeIcon, EyeOffIcon } from './icons'
 
 export interface PasswordInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> {
@@ -9,11 +10,12 @@ export interface PasswordInputProps extends Omit<InputHTMLAttributes<HTMLInputEl
 
 export function PasswordInput({
   maskable = true,
-  showLabel = '显示',
-  hideLabel = '隐藏',
+  showLabel = t('passwordInput.show'),
+  hideLabel = t('passwordInput.hide'),
   className,
   ...props
 }: PasswordInputProps) {
+  useLanguage()
   const [visible, setVisible] = useState(false)
   const masked = maskable && !visible
 

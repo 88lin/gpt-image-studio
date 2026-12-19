@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { ApiMode } from '../../types'
+import { setLanguage } from '../../lib/i18n'
 import { builtinAdapters } from '../../providers/registry'
 import { useStore } from '../../store'
 import { normalizeSettings } from '../../store/settingsSchema'
@@ -14,6 +15,63 @@ import ApiSettingsTab from './ApiSettingsTab'
 afterEach(() => {
   useStore.setState({ confirmDialog: null })
   vi.unstubAllGlobals()
+})
+
+it('uses icons and localized labels for English custom provider actions', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const onEditProvider = vi.fn()
+  const draft = normalizeSettings({
+    profiles: [{ provider: 'openai', apiMode: 'images', model: 'gpt-image-2' }],
+    customProviders: [{ id: 'custom-example', name: 'Example', submit: { path: 'images' } }],
+  })
+
+  try {
+    setLanguage('en')
+    act(() => root.render(<ApiSettingsTab
+      draft={draft} activeProfile={draft.profiles[0]} activeProfileLocked={false} adapter={builtinAdapters.get('openai')!}
+      proxy={{ available: false, locked: false, checked: false }} updateActiveProfile={vi.fn()} commitSettings={vi.fn()}
+      onEditProvider={onEditProvider} onOpenModelList={vi.fn()} onCopyImportUrl={vi.fn()}
+    />))
+
+    const trigger = Array.from(container.querySelectorAll<HTMLElement>('.cursor-pointer')).find((element) => element.textContent === 'OpenAI-compatible API')!
+    act(() => trigger.click())
+    const option = container.querySelector('[data-option-value="custom-example"]')!
+    const edit = option.querySelector<HTMLButtonElement>('button[aria-label="Edit"]')!
+    const remove = option.querySelector<HTMLButtonElement>('button[aria-label="Delete"]')!
+    expect(edit.querySelector('svg')).not.toBeNull()
+    expect(remove.querySelector('svg')).not.toBeNull()
+    expect(edit.textContent).toBe('')
+    expect(remove.textContent).toBe('')
+
+    act(() => edit.click())
+    expect(onEditProvider).toHaveBeenCalledWith(draft.customProviders[0])
+    act(() => { trigger.click() })
+    act(() => container.querySelector<HTMLButtonElement>('[data-option-value="custom-example"] button[aria-label="Delete"]')!.click())
+    expect(useStore.getState().confirmDialog).toMatchObject({ title: 'Delete provider', tone: 'danger' })
+  } finally {
+    act(() => root.unmount())
+    container.remove()
+    setLanguage('zh-CN')
+  }
+})
+
+it('uses localized display label for sb2api-async model description in English', () => {
+  const draft = normalizeSettings({ profiles: [{ provider: 'sb2api-async', model: 'gpt-image-2' }] })
+  try {
+    setLanguage('en')
+    const html = renderToStaticMarkup(<ApiSettingsTab
+      draft={draft} activeProfile={draft.profiles[0]} activeProfileLocked={false} adapter={builtinAdapters.get('sb2api-async')!}
+      proxy={{ available: false, locked: false, checked: false }} updateActiveProfile={vi.fn()} commitSettings={vi.fn()}
+      onEditProvider={vi.fn()} onOpenModelList={vi.fn()} onCopyImportUrl={vi.fn()}
+    />)
+    expect(html).toContain('sub2api (async)')
+    expect(html).not.toContain('sub2api（异步）')
+  } finally {
+    setLanguage('zh-CN')
+  }
 })
 
 it.each<[ApiMode, string, string, boolean]>([
@@ -38,6 +96,20 @@ it.each<[ApiMode, string, string, boolean]>([
   // New API 同时配置了 Gemini 与 GPT/Responses 模型时，按全量配置展示流式与中间图数
   expect(html.includes('>流式传输<')).toBe(true)
   expect(html.includes('>请求中间步骤图像数<')).toBe(true)
+})
+
+it('renders repeated inline code tags in Trans descriptions without empty elements', () => {
+  const draft = normalizeSettings({ profiles: [{ provider: 'openai', apiMode: 'responses', model: 'gpt-6.2-sol' }] })
+  const html = renderToStaticMarkup(<ApiSettingsTab
+    draft={draft} activeProfile={draft.profiles[0]} activeProfileLocked={false} adapter={builtinAdapters.get('openai')!}
+    proxy={{ available: false, locked: false, checked: false }} updateActiveProfile={vi.fn()} commitSettings={vi.fn()}
+    onEditProvider={vi.fn()} onOpenModelList={vi.fn()} onCopyImportUrl={vi.fn()}
+  />)
+  expect(html).toContain('<code class="rounded bg-fill px-1 py-0.5">?apiUrl=</code>')
+  expect(html).toContain('<code class="rounded bg-fill px-1 py-0.5">?reasoningEffort=</code>')
+  expect(html).toContain('<code class="rounded bg-fill px-1 py-0.5">?imageGenerationModel=</code>')
+  expect(html).not.toContain('<code></code>')
+  expect(html).not.toContain('<code class="rounded bg-fill px-1 py-0.5"></code>')
 })
 
 it('Google 与含 Gemini 文本模型的配置展示流式传输（无 partial_images）与推理强度', () => {

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, type CSSProperties, type ReactNode } from 'react'
 import { DEFAULT_DROPDOWN_MAX_HEIGHT, DROPDOWN_PANEL_CLASS, DROPDOWN_SCROLL_CLASS, getDropdownSpace } from '../lib/dropdown'
+import { t, translateMessage, useLanguage } from '../lib/i18n'
 import { useTooltip } from '../hooks/useTooltip'
 import { useLongPress } from '../hooks/useLongPress'
 import { useVerticalDragReorder } from '../hooks/useVerticalDragReorder'
@@ -17,6 +18,7 @@ export interface SelectOption {
   disabledReason?: string
   draggable?: boolean
   actions?: Array<{
+    kind?: 'edit' | 'delete'
     label: string
     variant?: 'danger'
     onClick: () => void
@@ -36,9 +38,12 @@ interface SelectProps {
   prefix?: ReactNode
   /** 追加到下拉菜单的类名，如 min-w-max 让菜单宽于触发器 */
   menuClassName?: string
+  /** 按全部选项中最长文本自适应触发器宽度 */
+  fitOptions?: boolean
 }
 
-export default function Select({ value, onChange, onReorder, options, disabled, className, onOpenChange, showValueTooltips = false, prefix, menuClassName }: SelectProps) {
+export default function Select({ value, onChange, onReorder, options, disabled, className, onOpenChange, showValueTooltips = false, prefix, menuClassName, fitOptions = false }: SelectProps) {
+  useLanguage()
   const [isOpen, setIsOpen] = useState(false)
   const [menuMaxHeight, setMenuMaxHeight] = useState(DEFAULT_DROPDOWN_MAX_HEIGHT)
   const [placement, setPlacement] = useState<'bottom' | 'top'>('bottom')
@@ -123,14 +128,31 @@ export default function Select({ value, onChange, onReorder, options, disabled, 
           handleToggle(e)
           triggerTooltip.dismiss()
         }}
-        className={`flex items-center justify-between gap-1 w-full cursor-pointer select-none ${className ?? ''} ${
+        className={`flex items-center justify-between ${fitOptions ? 'gap-2' : 'gap-1'} w-full cursor-pointer select-none ${className ?? ''} ${
           disabled ? '!opacity-50 !cursor-not-allowed !bg-gray-100/50 dark:!bg-white/[0.05]' : ''
         }`}
       >
-        <span className="truncate">{prefix}<span style={selectedOption?.style}>{selectedOption?.label ?? value}</span></span>
+        {fitOptions ? (
+          <div className="grid min-w-0 flex-1 items-center">
+            <span className="col-start-1 row-start-1 truncate">
+              {prefix}<span style={selectedOption?.style}>{selectedOption?.label ?? value}</span>
+            </span>
+            {options.map((option) => (
+              <div
+                key={String(option.value)}
+                aria-hidden="true"
+                style={option.style}
+                data-sizer={option.label}
+                className="pointer-events-none invisible col-start-1 row-start-1 h-0 overflow-hidden whitespace-nowrap after:content-[attr(data-sizer)]"
+              />
+            ))}
+          </div>
+        ) : (
+          <span className="truncate">{prefix}<span style={selectedOption?.style}>{selectedOption?.label ?? value}</span></span>
+        )}
         <ChevronDownIcon className={`w-3.5 h-3.5 flex-shrink-0 text-fg-faint transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
         {showValueTooltips && (
-          <ViewportTooltip visible={triggerTooltip.visible} className="max-w-[300px] break-words whitespace-pre-wrap">
+          <ViewportTooltip {...triggerTooltip.tooltipProps} className="max-w-[300px] break-words whitespace-pre-wrap">
             {selectedOption?.label ?? value}
           </ViewportTooltip>
         )}
@@ -206,14 +228,14 @@ export default function Select({ value, onChange, onReorder, options, disabled, 
                       onDismiss={() => setHoveredOptionTooltip((curr) => curr === option.value ? null : curr)}
                       className="max-w-[300px] break-words whitespace-pre-wrap"
                     >
-                      {option.disabledReason ?? option.label}
+                      {option.disabledReason == null ? option.label : translateMessage(option.disabledReason)}
                     </ViewportTooltip>
                   )}
                   <div className="flex min-w-0 flex-1 items-center gap-2 pr-2">
                     {option.draggable && (
                       <div
                         {...reorder.getHandleProps(optionId)}
-                        aria-label="拖拽排序"
+                        aria-label={t('common.dragToReorder')}
                         className="flex cursor-grab active:cursor-grabbing items-center justify-center text-fg-faint opacity-60 transition-opacity hover:opacity-100 touch-none select-none"
                       >
                         <DragHandleIcon className="h-3.5 w-3.5" />
@@ -228,7 +250,7 @@ export default function Select({ value, onChange, onReorder, options, disabled, 
                     >
                       {option.actions.map((action) => (
                         <TooltipButton
-                          key={action.label}
+                          key={action.kind ?? action.label}
                           tooltip={action.label}
                           stopPropagation
                           onClick={(event) => {
@@ -241,9 +263,9 @@ export default function Select({ value, onChange, onReorder, options, disabled, 
                             ? 'text-tone-red hover:bg-danger-hover'
                             : 'text-fg-faint hover:bg-fill hover:text-fg-secondary'}`}
                         >
-                          {action.label === '编辑' ? (
+                          {action.kind === 'edit' ? (
                             <EditIcon className="w-3.5 h-3.5" />
-                          ) : action.label === '删除' ? (
+                          ) : action.kind === 'delete' ? (
                             <TrashIcon className="w-3.5 h-3.5" />
                           ) : (
                             action.label

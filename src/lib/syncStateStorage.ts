@@ -73,21 +73,19 @@ function removeLegacyLocalStorage() {
   }
 }
 
-async function readRaw(strict = false): Promise<{ raw: string | null; failed: boolean }> {
+async function readRaw(strict = false, createIfMissing = true): Promise<{ raw: string | null; failed: boolean }> {
   try {
     const stored = await getSyncStateRecord()
     if (stored) return { raw: stored, failed: false }
     const legacy = readLegacyLocalStorage()
-    if (legacy) {
+    if (legacy && createIfMissing) {
       try {
-        await putSyncStateRecord(legacy)
-        removeLegacyLocalStorage()
+        await writeRaw(legacy)
       } catch (err) {
         console.warn('迁移同步状态失败', err)
       }
-      return { raw: legacy, failed: false }
     }
-    return { raw: null, failed: false }
+    return { raw: legacy, failed: false }
   } catch (err) {
     if (strict) throw err
     console.warn('读取同步状态失败', err)
@@ -126,6 +124,10 @@ function normalizeBaselineMap(input: unknown): Record<string, NonNullable<SyncBa
 function normalizeBaseline(input: unknown): SyncBaseline {
   const empty = createEmptyBaseline()
   if (!isRecord(input)) return empty
+  const settingsPrefs: SyncBaseline['settingsPrefs'] = normalizeBaselineEntry(input.settingsPrefs)
+  if (settingsPrefs && isRecord(input.settingsPrefs) && Array.isArray(input.settingsPrefs.keys)) {
+    settingsPrefs.keys = normalizeStringList(input.settingsPrefs.keys)
+  }
   return {
     tasks: normalizeBaselineMap(input.tasks),
     favoriteCollections: normalizeBaselineMap(input.favoriteCollections),
@@ -133,7 +135,7 @@ function normalizeBaseline(input: unknown): SyncBaseline {
     agentConversations: normalizeBaselineMap(input.agentConversations),
     profiles: normalizeBaselineMap(input.profiles),
     customProviders: normalizeBaselineMap(input.customProviders),
-    settingsPrefs: normalizeBaselineEntry(input.settingsPrefs),
+    settingsPrefs,
   }
 }
 
@@ -222,7 +224,7 @@ export async function flushPendingSyncStateWrites(): Promise<void> {
 
 export function loadLocalSyncState(options: { strict?: boolean; createIfMissing?: boolean } = {}): Promise<LocalSyncState> {
   return enqueueStateTask(async () => {
-    const { raw, failed } = await readRaw(options.strict)
+    const { raw, failed } = await readRaw(options.strict, options.createIfMissing)
     if (!raw) {
       const initial = createInitialState()
       // 仅在明确确认记录不存在且调用方允许初始化时写入，避免读取暂败时用空基线覆写已有同步状态

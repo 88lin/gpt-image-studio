@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent, type TouchEvent } from 'react'
 import { deleteAgentConversation, useStore } from '../store'
-import { getAgentConversationTaskIds, getConversationSearchText } from '../lib/agentConversationState'
+import { getAgentConversationDisplayTitle, getAgentConversationTaskIds, getConversationSearchText } from '../lib/agentConversationState'
 import { useVisibleAgentConversations } from './usePrivacyMode'
+import { t, useLanguage } from '../lib/i18n'
 
 interface UseAgentConversationActionsOptions {
   toastWhenGeneratingTitle?: boolean
@@ -9,6 +10,7 @@ interface UseAgentConversationActionsOptions {
 }
 
 export function useAgentConversationActions(opts: UseAgentConversationActionsOptions = {}) {
+  const language = useLanguage()
   const conversations = useVisibleAgentConversations()
   const activeConversationId = useStore((s) => s.activeAgentConversationId)
   const setActiveConversationId = useStore((s) => s.setActiveAgentConversationId)
@@ -26,8 +28,8 @@ export function useAgentConversationActions(opts: UseAgentConversationActionsOpt
   useEffect(() => {
     if (!editingId) return
     const convo = conversations.find((c) => c.id === editingId)
-    if (convo) setEditingTitle(convo.title)
-  }, [editingId, conversations])
+    if (convo) setEditingTitle(getAgentConversationDisplayTitle(convo))
+  }, [editingId, conversations, language])
 
   const sortedConversations = useMemo(
     () => [...conversations].sort((a, b) => b.updatedAt - a.updatedAt),
@@ -37,13 +39,16 @@ export function useAgentConversationActions(opts: UseAgentConversationActionsOpt
   const filteredConversations = useMemo(() => {
     const query = searchQuery.trim().toLocaleLowerCase()
     if (!query) return sortedConversations
-    return sortedConversations.filter((item) => getConversationSearchText(item).includes(query))
-  }, [searchQuery, sortedConversations])
+    return sortedConversations.filter((item) =>
+      getConversationSearchText(item).includes(query)
+      || getAgentConversationDisplayTitle(item).toLocaleLowerCase().includes(query),
+    )
+  }, [language, searchQuery, sortedConversations])
 
   const startRename = (e: MouseEvent | TouchEvent, id: string, currentTitle: string) => {
     e.stopPropagation()
     if (agentGeneratingTitleIds[id]) {
-      if (opts.toastWhenGeneratingTitle) showToast('标题生成中，暂不能修改标题', 'info')
+      if (opts.toastWhenGeneratingTitle) showToast(t('agentConversationActions.waitForTitleGenerationToFinishBefore'), 'info')
       return
     }
     setEditingId(id)
@@ -51,8 +56,12 @@ export function useAgentConversationActions(opts: UseAgentConversationActionsOpt
   }
 
   const confirmRename = () => {
-    if (editingId && editingTitle.trim() && !agentGeneratingTitleIds[editingId]) {
-      renameConversation(editingId, editingTitle.trim())
+    const trimmed = editingTitle.trim()
+    if (editingId && trimmed && !agentGeneratingTitleIds[editingId]) {
+      const convo = conversations.find((c) => c.id === editingId)
+      if (!convo || trimmed !== getAgentConversationDisplayTitle(convo)) {
+        renameConversation(editingId, trimmed)
+      }
     }
     setEditingId(null)
   }
@@ -80,13 +89,14 @@ export function useAgentConversationActions(opts: UseAgentConversationActionsOpt
     const previousCount = conversations.length
 
     setConfirmDialog({
-      title: '删除对话',
-      message: '确定要删除这个 Agent 对话吗？',
+      title: t('agentConversationActions.deleteChat'),
+      message: t('agentConversationActions.deleteThisAgentChat'),
+      tone: 'danger',
       checkbox: relatedTaskIds.length > 0
         ? {
             label: generatedImageCount > 0
-              ? `同时删除对话中生成的图片（${generatedImageCount} 张）和关联任务`
-              : `同时删除对话关联任务（${relatedTaskIds.length} 个）`,
+              ? t('agentConversationActions.alsoDeleteRelatedTasksAndGeneratedImages', { generatedImageCount })
+              : t('agentConversationActions.alsoDeleteRelatedTasks', { relatedTaskIdsCount: relatedTaskIds.length }),
             tone: 'danger',
           }
         : undefined,

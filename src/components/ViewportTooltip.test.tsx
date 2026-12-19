@@ -74,6 +74,26 @@ describe('ViewportTooltip', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    ['TooltipButton', 'button', <TooltipButton tooltip="删除任务" className="btn">删除</TooltipButton>],
+    ['Select', '.cursor-pointer', <Select value="a" onChange={vi.fn()} showValueTooltips options={[{ value: 'a', label: '删除任务' }]} />],
+  ] as const)('%s 触屏点击外部关闭提示后，再次长按可重新弹出', (_, selector, element) => {
+    vi.useFakeTimers()
+    act(() => root.render(element))
+    const button = container.querySelector(selector)!
+
+    act(() => { button.dispatchEvent(new Event('touchstart', { bubbles: true, cancelable: true })) })
+    act(() => { vi.advanceTimersByTime(500) })
+    expect(document.body.querySelector('.fixed.pointer-events-none')?.textContent).toBe('删除任务')
+
+    act(() => { document.body.dispatchEvent(new Event('touchstart', { bubbles: true, cancelable: true })) })
+    expect(document.body.querySelector('.fixed.pointer-events-none')).toBeNull()
+
+    act(() => { button.dispatchEvent(new Event('touchstart', { bubbles: true, cancelable: true })) })
+    act(() => { vi.advanceTimersByTime(500) })
+    expect(document.body.querySelector('.fixed.pointer-events-none')?.textContent).toBe('删除任务')
+  })
+
   it('Select 触发器与选项长按显示完整名称后，兼容点击不会误展开或误选', () => {
     vi.useFakeTimers()
     const onChange = vi.fn()

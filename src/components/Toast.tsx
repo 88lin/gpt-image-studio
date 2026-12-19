@@ -1,7 +1,9 @@
+import { translateMessage, useLanguage } from '../lib/i18n'
 import { useStore } from '../store'
 import { CheckIcon, CloseIcon, ExclamationIcon, InfoCircleIcon } from './icons'
 
 export default function Toast() {
+  useLanguage()
   const toast = useStore((s) => s.toast)
 
   if (!toast) return null
@@ -40,7 +42,7 @@ export default function Toast() {
     >
       <div className="flex items-center gap-2.5 w-max max-w-[calc(100vw-32px)] sm:max-w-[min(44rem,80vw)] px-5 py-3.5 bg-surface backdrop-blur-xl border border-line rounded-full shadow-float ring-1 ring-edge text-sm font-medium text-fg-body">
         <span className="flex-shrink-0">{getIcon()}</span>
-        <span className="leading-5 whitespace-pre-line text-center">{toast.message}</span>
+        <span className="leading-5 whitespace-pre-line text-center">{translateMessage(toast.message)}</span>
       </div>
     </div>
   )

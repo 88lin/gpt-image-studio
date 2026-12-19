@@ -1,14 +1,15 @@
 import { DEFAULT_STREAM_PARTIAL_IMAGES, type ApiProfile, type AppSettings, type ImageSearchGrounding, type ResponsesOutputItem, type TaskParams, type TaskRecord } from '../types'
 import { DEFAULT_API_TIMEOUT } from './profileConfig'
-import { blobToDataUrl } from '../lib/dataUrl'
-import { DEFAULT_SVG_MODEL, getImageGenerationModel, isVectorOrAnimatedFormat, prepareImageRequest, supportsImageMarkup, usesNativeGeminiApi } from '../domain/image'
+import { blobToDataUrl, IMAGE_MIME_BY_EXTENSION } from '../lib/dataUrl'
+import { DEFAULT_SVG_MODEL, getImageGenerationModel, getProviderOutputFormat, isVectorOrAnimatedFormat, prepareImageRequest, supportsImageMarkup, usesNativeGeminiApi } from '../domain/image'
 import { apiFetch, isTauri } from '../lib/platform'
 import { prependCodexCliSizePrompt } from '../lib/size'
 import { composeMarkupDataUrl, toApiInputImageDataUrl } from '../lib/canvasImage'
 import { isRecord } from '../lib/isRecord'
+import { t } from '../i18n'
 import { throwIfAborted } from '../lib/serverSentEvents'
 
-export { IMAGE_MIME_BY_EXTENSION as MIME_MAP } from '../lib/dataUrl'
+export { IMAGE_MIME_BY_EXTENSION as MIME_MAP }
 
 type ImageOutputOptions = ReturnType<typeof prepareImageRequest>['output']
 
@@ -108,6 +109,10 @@ export function isDataUrl(value: unknown): value is string {
   return typeof value === 'string' && value.startsWith('data:')
 }
 
+export function getImageResponseMime(profile: ApiProfile, params: TaskParams) {
+  return IMAGE_MIME_BY_EXTENSION[getProviderOutputFormat(profile) ?? params.output_format] || 'image/png'
+}
+
 export function normalizeBase64Image(value: string, fallbackMime: string): string {
   if (value.startsWith('data:')) return value
   const mime = value.startsWith('/9j/') ? 'image/jpeg' : value.startsWith('iVBORw0KGgo') ? 'image/png' : value.startsWith('UklGR') ? 'image/webp' : fallbackMime
@@ -142,9 +147,21 @@ export function getDataUrlDecodedByteSize(dataUrl: string): number {
   return Math.max(0, Math.floor((normalized.length * 3) / 4) - padding)
 }
 
+const MAX_BYTES_LABEL_KEYS: Record<string, 'runtimeErrors.imageInputPayloadSize' | 'runtimeErrors.maskBaseImageFile' | 'runtimeErrors.maskFile' | 'runtimeErrors.annotationFile'> = {
+  '图像输入有效负载总大小': 'runtimeErrors.imageInputPayloadSize',
+  '遮罩主图文件': 'runtimeErrors.maskBaseImageFile',
+  '遮罩文件': 'runtimeErrors.maskFile',
+  '标注文件': 'runtimeErrors.annotationFile',
+}
+
 function assertMaxBytes(label: string, bytes: number, maxBytes: number) {
   if (bytes > maxBytes) {
-    throw new Error(`${label}过大：${formatMiB(bytes)}，上限为 ${formatMiB(maxBytes)}`)
+    const key = MAX_BYTES_LABEL_KEYS[label]
+    throw new Error(t('runtimeErrors.payloadTooLarge', {
+      label: key ? t(key) : label,
+      size: formatMiB(bytes),
+      maxSize: formatMiB(maxBytes),
+    }))
   }
 }
 
@@ -279,23 +296,23 @@ export async function collectGeneratedImages<T extends { value: string; url?: st
   }
 }
 
-const MODERATION_STAGE_LABELS: Record<string, string> = {
-  input: '提示词或参考图',
-  output: '生成结果',
+const MODERATION_STAGE_KEYS: Record<string, 'runtimeErrors.moderationStageInput' | 'runtimeErrors.moderationStageOutput'> = {
+  input: 'runtimeErrors.moderationStageInput',
+  output: 'runtimeErrors.moderationStageOutput',
 }
 
 /** moderation_blocked 错误可能附带拦截阶段和粗粒度类别 */
 export function appendModerationDetails(message: string, details: unknown): string {
   if (!isRecord(details)) return message
-  const stage = typeof details.moderation_stage === 'string' ? MODERATION_STAGE_LABELS[details.moderation_stage] : undefined
+  const stageKey = typeof details.moderation_stage === 'string' ? MODERATION_STAGE_KEYS[details.moderation_stage] : undefined
   const categories = Array.isArray(details.categories)
     ? details.categories.filter((item): item is string => typeof item === 'string' && Boolean(item))
     : []
   const parts = [
-    stage ? `拦截来源：${stage}` : '',
-    categories.length ? `类别：${categories.join('、')}` : '',
+    stageKey ? t('runtimeErrors.moderationBlockedAt', { stage: t(stageKey) }) : '',
+    categories.length ? t('runtimeErrors.moderationCategories', { categories: categories.join(t('common.separator')) }) : '',
   ].filter(Boolean)
-  return parts.length ? `${message}\n${parts.join('；')}` : message
+  return parts.length ? `${message}\n${parts.join(t('runtimeErrors.moderationSeparator'))}` : message
 }
 
 export async function getApiErrorMessage(response: Response): Promise<string> {

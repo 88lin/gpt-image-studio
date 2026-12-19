@@ -4,7 +4,7 @@ import { createDefaultFalProfile, createDefaultOpenAIProfile } from '../../provi
 import { DEFAULT_SETTINGS, getActiveApiProfile, normalizeSettings } from '../../store/settingsSchema'
 import {
   getImageEditSupport, getImageOutputOptions, getInputImageProfile, normalizeParamsForSettings, prepareAgentImageRequest,
-  prepareImageRequest, resolveImageSpec,
+  prepareImageRequest, resolveCliParams, resolveImageSpec,
 } from './index'
 
 describe('parameter compatibility', () => {
@@ -12,6 +12,8 @@ describe('parameter compatibility', () => {
     ['bytedance', 'seedream-5.5', false, ['png', 'jpeg']],
     ['google', 'gemini-image', false, ['png']],
     ['xai', 'grok-imagine-image', false, ['jpeg']],
+    ['sb2api-async', 'grok-imagine-image', false, ['jpeg']],
+    ['custom-example', 'grok-imagine-image', false, ['png']],
     ['openai', 'grok-imagine-image', true, ['png']],
     ['fal', 'xai/grok-imagine-image', false, ['png']],
   ] as const)('按模型和透明背景列出输出格式：%s/%s，透明 %s', (provider, model, transparent_output, formats) => {
@@ -77,6 +79,18 @@ describe('parameter compatibility', () => {
     expect(resolveImageSpec(DEFAULT_SETTINGS, createDefaultFalProfile({ model }), DEFAULT_PARAMS).output.valueReason('size', 'auto')).toBeUndefined()
   })
 
+  it.each([0, 2])('sub2api 的 Grok 面板和 CLI 共用比例、分辨率与质量选项，参考图 %i 张', (inputImageCount) => {
+    const profile = createDefaultOpenAIProfile({ provider: 'sb2api-async', model: 'xai/grok-imagine-image-2.0' })
+    const args = { aspect_ratio: '16:9', resolution: '2K', quality: 'medium' }
+    const { spec, error } = resolveCliParams(args, DEFAULT_SETTINGS, profile, DEFAULT_PARAMS, { inputImageCount })
+    expect(error).toBeNull()
+    expect(spec.params).toMatchObject({ ...args, output_format: 'jpeg' })
+    expect(spec.controls.size.visible).toBe(false)
+    expect(spec.controls.resolution.options?.map((item) => item.value)).toEqual(['1K', '2K'])
+    expect(spec.controls.quality.options?.map((item) => item.value)).toEqual(['auto', 'low', 'medium'])
+    expect(spec.output.inputImageLimit).toBe(5)
+  })
+
   it('自定义编辑接口清除未映射的质量、比例和档位', () => {
     const profile = createDefaultOpenAIProfile({ id: 'example', provider: 'custom-example', model: 'grok-imagine-image-2.0-example' })
     const settings = normalizeSettings({
@@ -89,6 +103,46 @@ describe('parameter compatibility', () => {
     const params = { ...DEFAULT_PARAMS, aspect_ratio: '16:9', resolution: '2K', quality: 'medium' as const }
     expect(normalizeParamsForSettings(params, settings)).toMatchObject({ aspect_ratio: '16:9', resolution: '2K', quality: 'medium' })
     expect(normalizeParamsForSettings(params, settings, { hasInputImages: true })).toMatchObject({ aspect_ratio: undefined, resolution: undefined, quality: 'auto' })
+  })
+
+  it('Seedream 自动比例排除 4K，草稿回退到默认档位', () => {
+    const profile = createDefaultOpenAIProfile({ provider: 'bytedance', model: 'seedream-5.5' })
+    const params = { ...DEFAULT_PARAMS, resolution: '4K', aspect_ratio: 'auto' }
+    const auto = resolveImageSpec(DEFAULT_SETTINGS, profile, params)
+    expect(auto.params).toMatchObject({ size: '2K', resolution: '2K', aspect_ratio: 'auto' })
+    expect(auto.controls.resolution.options?.find((item) => item.value === '4K')?.disabledReason).toBe('自动比例不支持 4K 分辨率')
+    const fixed = resolveImageSpec(DEFAULT_SETTINGS, profile, { ...params, aspect_ratio: '16:9' })
+    expect(fixed.error).toBeNull()
+    expect(fixed.params).toMatchObject({ size: '3840x2160', resolution: '4K' })
+    expect(fixed.controls.size.options?.[0]).toMatchObject({ value: 'auto', disabledReason: undefined })
+    expect(fixed.controls.resolution.options?.find((item) => item.value === '4K')?.disabledReason).toBeUndefined()
+  })
+
+  it('Seedream 自动比例的默认档位受限时选择首个可用档位', () => {
+    const profile = createDefaultOpenAIProfile({ id: 'example', provider: 'custom-example', model: 'seedream-5.5' })
+    const settings = normalizeSettings({
+      profiles: [profile], activeProfileId: profile.id,
+      customProviders: [{
+        id: profile.provider, name: 'Example', submit: { path: 'example', body: { size: '$params.size' } },
+        capabilityRules: [{ when: { aspect_ratio: 'auto' }, params: { resolution: { excluded: ['2K'] } } }],
+      }],
+    })
+    const spec = resolveImageSpec(settings, profile, { ...DEFAULT_PARAMS, aspect_ratio: '16:9', resolution: '4K' })
+    expect(spec.controls.size.options?.[0]?.disabledReason).toBeUndefined()
+    expect(spec.resolveSizeSelection({ aspect_ratio: 'auto' }, 'ratio').params).toMatchObject({ size: '1K', resolution: '1K' })
+  })
+
+  it('Seedream 仅映射比例和档位时使用原生档位，显式 imageSize 优先', () => {
+    const profile = createDefaultOpenAIProfile({ id: 'example', provider: 'custom-example', model: 'seedream-5.5' })
+    const provider = { id: profile.provider, name: 'Example', submit: { path: 'example', body: { ratio: '$params.aspect_ratio', resolution: '$params.resolution' } } }
+    const settings = normalizeSettings({ profiles: [profile], activeProfileId: profile.id, customProviders: [provider] })
+    const params = { ...DEFAULT_PARAMS, aspect_ratio: '16:9', resolution: '4K' }
+    const spec = resolveImageSpec(settings, profile, params)
+    expect(spec.sizePolicy.mode).toBe('aspect-ratio')
+    expect(spec.controls.resolution.options?.map((item) => item.value)).toEqual(['1K', '1.5K', '2K'])
+    expect(spec.params.resolution).toBe('2K')
+    settings.customProviders[0].imageSize = { mode: 'aspect-ratio', ratios: ['16:9'], resolutions: ['4K'] }
+    expect(resolveImageSpec(settings, profile, params).params.resolution).toBe('4K')
   })
 
   it('参考图规则命中时使用服务商上限，其余情况沿用模型默认上限', () => {
@@ -252,8 +306,8 @@ describe('parameter compatibility', () => {
     expect(spec.output.requestData).not.toHaveProperty('size')
   })
 
-  it('Grok 的本地透明请求使用 PNG，Agent 预览沿用 JPEG', () => {
-    const profile = createDefaultOpenAIProfile({ provider: 'xai', model: 'grok-imagine-image' })
+  it.each(['xai', 'sb2api-async'])('%s 的 Grok 本地透明请求使用 PNG，Agent 预览沿用 JPEG', (provider) => {
+    const profile = createDefaultOpenAIProfile({ provider, model: 'grok-imagine-image' })
     const spec = resolveImageSpec(DEFAULT_SETTINGS, profile, DEFAULT_PARAMS, { transparent: true })
     expect(spec.params).toMatchObject({ output_format: 'png', transparent_output: true })
     expect(spec.controls.output_format.options?.map((option) => option.value)).toEqual(['png'])

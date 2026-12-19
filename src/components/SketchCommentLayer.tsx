@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
+import { t, useLanguage } from '../lib/i18n'
 import type { SketchComment, SketchPoint } from '../lib/sketch'
 import { COMMENT_PIN_SIZE, CommentPin } from './CommentMarks'
 import { TooltipButton } from './TooltipButton'
@@ -73,6 +74,7 @@ export default function SketchCommentLayer({
   onFinish: () => void
   onDelete: (id: string) => void
 }) {
+  useLanguage()
   // offsetX / offsetY 为按下点相对气泡尖角（评论坐标）的偏移，拖动时保持不变，气泡不会跳到指针下
   const dragRef = useRef<{ id: string; startX: number; startY: number; offsetX: number; offsetY: number; moved: boolean } | null>(null)
 
@@ -144,7 +146,7 @@ export default function SketchCommentLayer({
           }}
         >
           <TooltipButton
-            tooltip="删除评论"
+            tooltip={t('sketchCommentLayer.deleteComment')}
             wrapperClassName="relative inline-flex flex-none"
             className="flex h-8 w-8 items-center justify-center rounded-xl text-fg-faint transition hover:bg-danger-hover hover:text-tone-red"
             onClick={() => onDelete(active.id)}
@@ -154,8 +156,8 @@ export default function SketchCommentLayer({
           <input
             autoFocus
             value={active.text}
-            placeholder="添加评论…"
-            aria-label={`评论 ${activeIndex + 1}`}
+            placeholder={t('sketchCommentLayer.addAComment')}
+            aria-label={t('sketchCommentLayer.comment', { value: activeIndex + 1 })}
             onChange={(event) => onChangeText(active.id, event.target.value)}
             onBlur={onFinish}
             onKeyDown={(event) => {
@@ -164,7 +166,7 @@ export default function SketchCommentLayer({
             className="min-w-0 flex-1 bg-transparent px-1.5 text-sm text-fg outline-none placeholder:text-fg-faint"
           />
           <TooltipButton
-            tooltip="完成"
+            tooltip={t('common.done')}
             wrapperClassName="relative inline-flex flex-none"
             className="flex h-8 w-8 items-center justify-center rounded-xl btn-primary shadow-sm transition"
             onClick={onFinish}

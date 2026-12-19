@@ -6,26 +6,21 @@ import { PULL_THRESHOLD, usePullUpToLoad } from '../hooks/usePullUpToLoad'
 import { checkForUpdates, ignoreReleaseVersion, loadOlderReleases, setUpdateModalOpen, useReleaseUpdates } from '../hooks/useReleaseUpdates'
 import { formatUpdateProgress } from '../lib/clientUpdate'
 import { isTauri, openExternal } from '../lib/platform'
-import { compareVersions, MANUAL_CHECK_MIN_INTERVAL_MS, RELEASES_PAGE_URL, shouldShowUpdate, stripReleaseHeading } from '../lib/releaseUpdates'
+import { compareVersions, extractReleaseNotes, MANUAL_CHECK_MIN_INTERVAL_MS, RELEASES_PAGE_URL, shouldShowUpdate } from '../lib/releaseUpdates'
 import { useStore } from '../store'
 import MarkdownRenderer from './MarkdownRenderer'
 import { CloseIcon, ExternalLinkIcon } from './icons'
+import { t, translateMessage, useLanguage, type Language } from '../lib/i18n'
 
-function formatReleaseDate(value: string) {
+function formatReleaseDate(value: string, language: Language) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
-}
-
-const CLIENT_UPDATE_LABELS = {
-  idle: '下载',
-  downloading: '下载中…',
-  ready: '安装',
-  installing: '安装中…',
+  return date.toLocaleDateString(language, { year: 'numeric', month: '2-digit', day: '2-digit' })
 }
 
 // 下载进度更新频繁，按钮单独订阅 store，避免整个弹窗随之重渲染
 function ClientUpdateButton({ version }: { version: string }) {
+  useLanguage()
   const status = useClientUpdate((s) => s.status)
   const progress = useClientUpdate((s) => s.progress)
 
@@ -39,7 +34,13 @@ function ClientUpdateButton({ version }: { version: string }) {
     requestClientUpdateInstall(version)
   }
 
-  const label = status === 'downloading' && progress ? `下载中 ${formatUpdateProgress(progress)}` : CLIENT_UPDATE_LABELS[status]
+  const CLIENT_UPDATE_LABELS = {
+    idle: t('common.download'),
+    downloading: t('updateModal.downloading'),
+    ready: t('common.install'),
+    installing: t('updateModal.installing'),
+  }
+  const label = status === 'downloading' && progress ? t('updateModal.downloading2', { formatUpdateProgress: formatUpdateProgress(progress) }) : CLIENT_UPDATE_LABELS[status]
   return (
     <button
       type="button"
@@ -53,6 +54,7 @@ function ClientUpdateButton({ version }: { version: string }) {
 }
 
 function UpdateModalContent() {
+  const language = useLanguage()
   const releases = useReleaseUpdates((s) => s.releases)
   const hasMore = useReleaseUpdates((s) => s.hasMore)
   const ignoredVersion = useReleaseUpdates((s) => s.ignoredVersion)
@@ -102,25 +104,27 @@ function UpdateModalContent() {
     if (el && item) el.scrollTo({ top: item.offsetTop - 12, behavior: 'smooth' })
   }, [releases.length])
 
+  const displayError = error ? translateMessage(error) : ''
+  const displayCheckError = checkError ? translateMessage(checkError) : ''
   const hasUpdate = Boolean(latest && compareVersions(latest.version, __APP_VERSION__) > 0)
   const showClientUpdate = isTauri && hasUpdate
   // 没有版本列表时正文已显示加载中或失败详情，标题下只给简短状态，不重复
   const status = !releases.length
-    ? !loading && (error || checkError)
-      ? { label: '检查失败', text: 'text-tone-red', dot: 'bg-red-500 ring-red-500/20' }
-      : { label: '当前版本', text: 'text-fg-muted', dot: 'bg-gray-300 ring-gray-300/25 dark:bg-gray-600 dark:ring-gray-600/30' }
+    ? !loading && (displayError || displayCheckError)
+      ? { label: t('updateModal.checkFailed'), text: 'text-tone-red', dot: 'bg-red-500 ring-red-500/20' }
+      : { label: t('updateModal.currentVersion'), text: 'text-fg-muted', dot: 'bg-gray-300 ring-gray-300/25 dark:bg-gray-600 dark:ring-gray-600/30' }
     : hasUpdate
-      ? { label: '有新版本可用', text: 'font-medium text-tone-blue', dot: 'bg-blue-500 ring-blue-500/20' }
-      : checkError
-        ? { label: `检查失败：${checkError}`, text: 'text-tone-red', dot: 'bg-red-500 ring-red-500/20' }
-        : { label: '当前已是最新版本', text: 'text-fg-muted', dot: 'bg-emerald-500 ring-emerald-500/20' }
+      ? { label: t('updateModal.newVersionAvailable'), text: 'font-medium text-tone-blue', dot: 'bg-blue-500 ring-blue-500/20' }
+      : displayCheckError
+        ? { label: t('updateModal.updateCheckFailed', { checkError: displayCheckError }), text: 'text-tone-red', dot: 'bg-red-500 ring-red-500/20' }
+        : { label: t('updateModal.youReRunningTheLatestVersion'), text: 'text-fg-muted', dot: 'bg-emerald-500 ring-emerald-500/20' }
   const pullText = loading
-    ? '正在加载…'
+    ? t('common.loading')
     : !hasMore
-      ? '没有更早的版本了'
+      ? t('updateModal.noEarlierVersions')
       : armed
-        ? '松开加载更早的版本'
-        : '继续上滑加载更早的版本'
+        ? t('updateModal.releaseToLoadEarlierVersions')
+        : t('updateModal.swipeUpToLoadEarlierVersions')
   const progress = loading ? 0 : Math.min(pull / PULL_THRESHOLD, 1)
 
   return createPortal(
@@ -137,7 +141,7 @@ function UpdateModalContent() {
         <div className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-3">
-              <h3 className="text-base font-bold text-fg">版本更新</h3>
+              <h3 className="text-base font-bold text-fg">{t('updateModal.updates')}</h3>
               {isTauri && (
                 <button
                   type="button"
@@ -145,7 +149,7 @@ function UpdateModalContent() {
                   className="flex items-center gap-1 text-xs text-fg-faint transition-colors hover:text-tone-blue"
                 >
                   <ExternalLinkIcon className="h-3.5 w-3.5" />
-                  在 GitHub 打开
+                  {t('updateModal.openOnGithub')}
                 </button>
               )}
             </div>
@@ -162,7 +166,7 @@ function UpdateModalContent() {
             type="button"
             onClick={close}
             className="modal-close -mr-1 shrink-0"
-            aria-label="关闭"
+            aria-label={t('common.close')}
           >
             <CloseIcon className="h-5 w-5" />
           </button>
@@ -176,12 +180,12 @@ function UpdateModalContent() {
           >
             {releases.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-fg-muted">
-                {loading ? '正在获取版本信息…' : error ? (
+                {loading ? t('updateModal.loadingVersions') : displayError ? (
                   <>
-                    <span>获取版本信息失败：{error}</span>
-                    <button type="button" onClick={() => void run(() => checkForUpdates(MANUAL_CHECK_MIN_INTERVAL_MS))} className="text-blue-500 hover:underline">重试</button>
+                    <span>{t('updateModal.couldNotLoadVersions')}{displayError}</span>
+                    <button type="button" onClick={() => void run(() => checkForUpdates(MANUAL_CHECK_MIN_INTERVAL_MS))} className="text-blue-500 hover:underline">{t('common.retry')}</button>
                   </>
-                ) : '暂无版本信息'}
+                ) : t('updateModal.noVersionInformation')}
               </div>
             ) : (
               <div className="space-y-4">
@@ -195,22 +199,22 @@ function UpdateModalContent() {
                     >
                       <div className="mb-3 flex flex-wrap items-center gap-2">
                         <h4 className="text-sm font-bold text-fg">{release.tag}</h4>
-                        {idx === 0 && cmp > 0 && <span className="text-xs font-medium text-tone-blue">最新</span>}
-                        {cmp === 0 && <span className="text-xs text-fg-faint">当前版本</span>}
-                        <span className="ml-auto text-xs text-fg-faint">{formatReleaseDate(release.publishedAt)}</span>
+                        {idx === 0 && cmp > 0 && <span className="text-xs font-medium text-tone-blue">{t('updateModal.latest')}</span>}
+                        {cmp === 0 && <span className="text-xs text-fg-faint">{t('updateModal.currentVersion')}</span>}
+                        <span className="ml-auto text-xs text-fg-faint">{formatReleaseDate(release.publishedAt, language)}</span>
                       </div>
                       <div data-selectable-text className="text-sm leading-relaxed text-fg-body">
-                        <MarkdownRenderer content={stripReleaseHeading(release.body, release.version).trim() || '暂无更新说明。'} />
+                        <MarkdownRenderer content={extractReleaseNotes(release.body, release.version, language).trim() || t('updateModal.noReleaseNotes')} />
                       </div>
                     </section>
                   )
                 })}
                 {/* 随列表一起被拉起，松手后一起落回 */}
                 <div className={`flex items-center justify-center gap-2 pb-2 text-xs transition-colors ${armed && hasMore && !loading ? 'text-tone-blue' : 'text-fg-faint'}`}>
-                  {error && !loading ? (
+                  {displayError && !loading ? (
                     <>
-                      <span>加载失败：{error}</span>
-                      <button type="button" onClick={loadMore} className="text-blue-500 hover:underline">重试</button>
+                      <span>{t('updateModal.couldNotLoad')}{displayError}</span>
+                      <button type="button" onClick={loadMore} className="text-blue-500 hover:underline">{t('common.retry')}</button>
                     </>
                   ) : (
                     <>
@@ -254,7 +258,7 @@ function UpdateModalContent() {
               }}
               className="whitespace-nowrap rounded-xl px-2 py-2 text-xs text-fg-muted transition sm:px-3 sm:text-sm hover:bg-fill-hover hover:text-fg-body"
             >
-              忽略当前最新版本
+              {t('updateModal.ignoreThisUpdate')}
             </button>
           )}
           <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
@@ -263,7 +267,7 @@ function UpdateModalContent() {
               onClick={close}
               className="btn-secondary whitespace-nowrap rounded-xl px-3 py-2 text-sm sm:px-4"
             >
-              关闭
+              {t('common.close')}
             </button>
             {!isTauri && (
               <button
@@ -271,7 +275,7 @@ function UpdateModalContent() {
                 onClick={() => void openExternal(latest?.url ?? RELEASES_PAGE_URL)}
                 className="whitespace-nowrap rounded-xl btn-primary px-3 py-2 text-sm font-medium sm:px-4 transition"
               >
-                前往 GitHub 查看
+                {t('updateModal.viewOnGithub')}
               </button>
             )}
             {showClientUpdate && latest && <ClientUpdateButton version={latest.version} />}
