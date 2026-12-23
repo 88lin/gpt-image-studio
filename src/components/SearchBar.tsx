@@ -107,7 +107,7 @@ export default function SearchBar() {
                 ? 'border-yellow-400 bg-yellow-50 dark:bg-yellow-500/10 text-yellow-500 shadow-[0_0_0_3px_rgba(250,204,21,0.12)]'
                 : 'border-gray-200 dark:border-white/[0.08] bg-white dark:bg-gray-900 text-gray-400 hover:text-yellow-500 hover:border-yellow-300/70 hover:bg-yellow-50/60 dark:hover:bg-yellow-500/[0.06]'
             }`}
-            pressed={filterFavorite}
+            ariaPressed={filterFavorite}
           >
             {activeFavoriteCollectionId ? <ChevronLeftIcon className="w-5 h-5" /> : <FavoriteIcon filled={filterFavorite} className="w-5 h-5" />}
           </TooltipButton>
@@ -142,7 +142,8 @@ export default function SearchBar() {
                 tooltip={failedCount > 0 ? t('searchBar.clearFailedTasks', { count: failedCount }) : t('searchBar.noFailedTasks')}
                 onClick={handleClearFailed}
                 disabled={failedCount === 0}
-                className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-transparent bg-fill text-fg-faint transition-all hover:bg-fill-hover hover:text-fg-secondary focus:outline-none focus:ring-2 focus:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:bg-fill disabled:hover:text-fg-faint"
+                showOnClick={failedCount === 0}
+                className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-transparent bg-fill text-fg-faint transition-all hover:bg-fill-hover hover:text-fg-secondary focus:outline-none focus:ring-2 focus:ring-blue-500/30 aria-disabled:cursor-not-allowed aria-disabled:opacity-55 aria-disabled:hover:bg-fill aria-disabled:hover:text-fg-faint"
               >
                 <TrashIcon className="h-[18px] w-[18px]" />
               </TooltipButton>
@@ -165,7 +166,7 @@ export default function SearchBar() {
           <button
             type="button"
             onClick={() => setSearchQuery('')}
-            aria-label="清空搜索"
+            aria-label={t('common.clear')}
             className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-100 dark:hover:bg-white/[0.08] dark:hover:text-gray-200 transition"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">

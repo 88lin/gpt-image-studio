@@ -11,7 +11,10 @@ import { copyImageSourceToClipboard, copyTextToClipboard, getClipboardFailureMes
 import { isAgentTaskPromptPending } from '../lib/taskPromptDisplay'
 import { getTaskLifecycle, getTaskOutputSlots } from '../lib/taskState'
 import { getImageComments, getTaskPromptText, replaceImageMentionsForApi } from '../lib/promptImageMentions'
+import { getImageEditTree } from '../lib/imageEditTree'
+import { isPrivacyHiddenTask } from '../lib/privacyMode'
 import { isTauri } from '../lib/platform'
+import { dismissAllTooltips } from '../lib/tooltipDismiss'
 import { CloseIcon, CopyIcon, EditIcon, FavoriteIcon, InfoCircleIcon, TrashIcon } from './icons'
 import { TooltipButton } from './TooltipButton'
 import ViewportTooltip from './ViewportTooltip'
@@ -20,6 +23,7 @@ import MarkupOverlay from './input/markupOverlay'
 import ImageSearchSources from './ImageSearchSources'
 import TaskNavigationBar from './TaskNavigationBar'
 import TaskMediaViewer from './detail/TaskMediaViewer'
+import ImageEditTreeModal, { ImageEditTreeEntry } from './detail/ImageEditTreeModal'
 import TaskParamSummary from './detail/TaskParamSummary'
 import TaskRawModals from './detail/TaskRawModals'
 import { useTaskImages } from './detail/useTaskImages'
@@ -39,16 +43,16 @@ export default function DetailModal() {
   const setConfirmDialog = useStore((s) => s.setConfirmDialog)
   const showToast = useStore((s) => s.showToast)
   const openFavoritePicker = useStore((s) => s.openFavoritePicker)
-  const privacyMode = useStore((s) => Boolean(s.privacyMode))
+  const privacyMode = useStore((s) => s.privacyMode)
   const settings = useStore((s) => s.settings)
   const dismissedCodexCliPrompts = useStore((s) => s.dismissedCodexCliPrompts)
 
   const [now, setNow] = useState(Date.now())
   const [showRawUrlsModal, setShowRawUrlsModal] = useState(false)
   const [showRawResponseModal, setShowRawResponseModal] = useState(false)
+  const [showEditTreeModal, setShowEditTreeModal] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
   const infoScrollRef = useRef<HTMLDivElement>(null)
-  const retriedAtTooltip = useTooltip()
   const copyTaskIdTooltip = useTooltip()
   const copyImageIdTooltip = useTooltip()
 
@@ -75,6 +79,13 @@ export default function DetailModal() {
   const currentOutputSlot = outputSlots[imageIndex]
   const currentOutputImageId = currentOutputSlot?.imageId || ''
   const images = useTaskImages(task, currentOutputImageId)
+  const editTree = useMemo(() => {
+    if (task?.status !== 'done' || !currentOutputImageId) return null
+    const visibleTasks = privacyMode ? tasks.filter((item) => !isPrivacyHiddenTask(privacyMode, item)) : tasks
+    return getImageEditTree(visibleTasks, task.id, currentOutputImageId)
+  }, [tasks, task, currentOutputImageId, privacyMode])
+
+  const editTreeModalOpen = showEditTreeModal && Boolean(editTree)
 
   const hasDialogRoot = typeof document !== 'undefined' && Boolean(document.getElementById('app-dialogs'))
   const layer = useDialogLayer(() => setDetailTaskId(null), 'app-dialogs', Boolean(task) && hasDialogRoot)
@@ -83,7 +94,7 @@ export default function DetailModal() {
     currentTaskId: detailTaskId,
   })
   useImageNavigationKeys(
-    Boolean(task) && !lightboxOpen && nav.enabled,
+    Boolean(task) && !lightboxOpen && !editTreeModalOpen && nav.enabled,
     nav.navigate,
     { layer: hasDialogRoot ? layer : null, mode: 'plain-horizontal' },
   )
@@ -91,9 +102,14 @@ export default function DetailModal() {
   useEffect(() => {
     setShowRawUrlsModal(false)
     setShowRawResponseModal(false)
+    setShowEditTreeModal(false)
     if (panelRef.current) panelRef.current.scrollTop = 0
     if (infoScrollRef.current) infoScrollRef.current.scrollTop = 0
   }, [detailTaskId])
+
+  useEffect(() => {
+    if (!editTree) setShowEditTreeModal(false)
+  }, [editTree])
 
   useEffect(() => {
     if (localCount > 0 && selectedImageIndex >= localCount) {
@@ -364,6 +380,8 @@ export default function DetailModal() {
                 </div>
               )}
 
+              {editTree && <ImageEditTreeEntry tree={editTree} onOpen={() => { dismissAllTooltips(); setShowEditTreeModal(true) }} />}
+
               <TaskParamSummary task={task} slot={currentOutputSlot} imageSize={images.imageSize} isAgentTask={isAgentTask} />
 
               <ImageSearchSources grounding={task.searchGrounding} />
@@ -372,19 +390,15 @@ export default function DetailModal() {
               <div className={`text-xs text-fg-faint ${isTauri ? 'mb-2' : 'mb-4'}`}>
                 <span>{t('detailModal.created')}{formatTime(task.createdAt)}</span>
                 {task.startedAt != null && task.startedAt > task.createdAt && (
-                  <span className="relative ml-1 inline-flex align-middle">
-                    <button
-                      type="button"
-                      {...retriedAtTooltip.handlers}
-                      className="inline-flex text-fg-faint transition hover:text-fg-secondary"
-                      aria-label={t('detailModal.showRetryTime')}
-                    >
-                      <InfoCircleIcon className="h-3.5 w-3.5" />
-                    </button>
-                    <ViewportTooltip {...retriedAtTooltip.tooltipProps} className="whitespace-nowrap">
-                      {t('detailModal.retried')} {formatTime(task.startedAt)}
-                    </ViewportTooltip>
-                  </span>
+                  <TooltipButton
+                    tooltip={`${t('detailModal.retried')} ${formatTime(task.startedAt)}`}
+                    ariaLabel={t('detailModal.showRetryTime')}
+                    showOnClick
+                    wrapperClassName="relative ml-1 inline-flex align-middle"
+                    className="inline-flex text-fg-faint transition hover:text-fg-secondary"
+                  >
+                    <InfoCircleIcon className="h-3.5 w-3.5" />
+                  </TooltipButton>
                 )}
                 {duration && <span>{t('detailModal.duration')}{duration}</span>}
               </div>
@@ -487,6 +501,9 @@ export default function DetailModal() {
         onCloseUrls={() => setShowRawUrlsModal(false)}
         onCloseResponse={() => setShowRawResponseModal(false)}
       />
+      {editTreeModalOpen && editTree && (
+        <ImageEditTreeModal tree={editTree} onClose={() => setShowEditTreeModal(false)} />
+      )}
     </div>
   )
 
