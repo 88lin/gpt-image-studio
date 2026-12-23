@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useDialogLayer } from '../hooks/useDialogLayer'
+import { t, useLanguage } from '../lib/i18n'
 import { useStore } from '../store'
 import { CloseIcon, SpinnerIcon } from './icons'
 
 type PromptLibraryComponent = typeof import('./PromptLibraryModal').default
 
 export default function PromptLibrary() {
+  useLanguage()
   const open = useStore((s) => s.showPromptLibrary)
   const setOpen = useStore((s) => s.setShowPromptLibrary)
   const [Library, setLibrary] = useState<PromptLibraryComponent | null>(null)
@@ -39,22 +41,22 @@ export default function PromptLibrary() {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="提示词模板库"
+        aria-label={t('promptLibrary.title')}
         className="relative z-10 w-full max-w-sm modal-panel p-6"
         onClick={(event) => event.stopPropagation()}
       >
-        <button type="button" className="modal-close absolute right-3 top-3" aria-label="关闭" onClick={close}>
+        <button type="button" className="modal-close absolute right-3 top-3" aria-label={t('common.close')} onClick={close}>
           <CloseIcon className="h-5 w-5" />
         </button>
         {failed ? (
           <div className="flex flex-col items-center gap-3 py-6 text-sm text-fg-muted">
-            <p role="alert">模板库加载失败，请刷新页面后重试</p>
-            <button type="button" className="rounded-lg btn-primary px-3 py-1.5" onClick={() => window.location.reload()}>刷新页面</button>
+            <p role="alert">{t('promptLibrary.loadShellError')}</p>
+            <button type="button" className="rounded-lg btn-primary px-3 py-1.5" onClick={() => window.location.reload()}>{t('promptLibrary.refreshPage')}</button>
           </div>
         ) : (
           <p role="status" className="flex items-center justify-center gap-2 py-6 text-sm text-fg-muted">
             <SpinnerIcon aria-hidden="true" className="h-4 w-4 animate-spin" />
-            正在加载模板库…
+            {t('promptLibrary.loadingLibrary')}
           </p>
         )}
       </div>

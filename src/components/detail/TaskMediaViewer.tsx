@@ -149,14 +149,9 @@ export function TaskImageStage({
           />
           <div data-selectable-text className="absolute left-4 top-[15px] flex items-center gap-1.5">
             {ratio && size ? (
-              <>
-                <span className="scrim-chip text-xs px-2 py-0.5 font-mono">
-                  {ratio}
-                </span>
-                <span className="scrim-chip text-white/90 text-xs px-2 py-0.5 font-medium">
-                  {size}
-                </span>
-              </>
+              <span className="rounded bg-scrim-strong px-2 py-0.5 text-xs font-mono text-white backdrop-blur-sm whitespace-nowrap">
+                {ratio} · {size}
+              </span>
             ) : fallbackChip}
           </div>
         </>

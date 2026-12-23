@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { BUILT_IN_PROMPT_TEMPLATES } from './promptTemplates'
 import {
+  PROMPT_TEMPLATE_CATEGORIES,
+  PROMPT_TEMPLATE_CATEGORY_LABELS_EN,
+  PROMPT_TEMPLATE_SUBCATEGORIES,
+  PROMPT_TEMPLATE_SUBCATEGORY_LABELS_EN,
+} from './promptTemplateCategories'
+import {
   getCachedTemplateDetails,
   loadPromptCatalogMeta,
   loadTemplateDetails,
@@ -48,5 +54,17 @@ describe('promptLibraryCatalog', () => {
     const exactTarget = metas.find((m) => m.title === '2026 波士顿春季城市海报') ?? metas[5]
     const exactResults = searchCatalogTemplates(metas, exactTarget.title)
     expect(exactResults[0]?.id).toBe(exactTarget.id)
+  })
+
+  it('provides exhaustive English taxonomy labels and matches English taxonomy queries', async () => {
+    expect(Object.keys(PROMPT_TEMPLATE_CATEGORY_LABELS_EN).sort()).toEqual([...PROMPT_TEMPLATE_CATEGORIES].sort())
+    expect(Object.keys(PROMPT_TEMPLATE_SUBCATEGORY_LABELS_EN).sort()).toEqual([...PROMPT_TEMPLATE_SUBCATEGORIES].sort())
+    for (const label of [...Object.values(PROMPT_TEMPLATE_CATEGORY_LABELS_EN), ...Object.values(PROMPT_TEMPLATE_SUBCATEGORY_LABELS_EN)]) {
+      expect(label).not.toMatch(/[一-鿿]/)
+    }
+
+    const metas = await loadPromptCatalogMeta()
+    expect(searchCatalogTemplates(metas, 'poster').length).toBeGreaterThan(0)
+    expect(searchCatalogTemplates(metas, 'portrait').length).toBeGreaterThan(0)
   })
 })

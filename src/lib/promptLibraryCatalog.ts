@@ -1,4 +1,8 @@
 import type { PromptTemplate } from './promptTemplates'
+import {
+  PROMPT_TEMPLATE_CATEGORY_LABELS_EN,
+  PROMPT_TEMPLATE_SUBCATEGORY_LABELS_EN,
+} from './promptTemplateCategories'
 
 export type PromptTemplateMeta = Omit<PromptTemplate, 'prompt' | 'tips' | 'imageAlt'>
 type PromptPackItem = [string, string[]]
@@ -27,7 +31,8 @@ function normalizeQuery(text: string) {
 function getMetaHaystack(meta: PromptTemplateMeta) {
   let haystack = metaHaystackCache.get(meta)
   if (!haystack) {
-    haystack = normalizeQuery([meta.title, meta.category, meta.subcategory, meta.description, meta.tags.join(' '), meta.source].join(' '))
+    const enLabels = `${PROMPT_TEMPLATE_CATEGORY_LABELS_EN[meta.category] ?? ''} ${PROMPT_TEMPLATE_SUBCATEGORY_LABELS_EN[meta.subcategory] ?? ''}`
+    haystack = normalizeQuery([meta.title, meta.category, meta.subcategory, enLabels, meta.description, meta.tags.join(' '), meta.source].join(' '))
     metaHaystackCache.set(meta, haystack)
   }
   return haystack

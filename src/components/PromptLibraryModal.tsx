@@ -3,9 +3,12 @@ import { createPortal } from 'react-dom'
 import {
   PROMPT_TEMPLATE_CATEGORIES,
   PROMPT_TEMPLATE_SUBCATEGORIES,
+  getPromptTemplateCategoryLabel,
+  getPromptTemplateSubcategoryLabel,
   type PromptTemplateCategory,
   type PromptTemplateSubcategory,
 } from '../lib/promptTemplateCategories'
+import { t, useLanguage } from '../lib/i18n'
 import {
   getCachedTemplateDetails,
   loadPromptCatalogMeta,
@@ -98,6 +101,7 @@ const PromptTemplateCard = memo(function PromptTemplateCard({
   onSelect: (meta: PromptTemplateMeta) => void
   onPrefetch: (meta: PromptTemplateMeta) => void
 }) {
+  const language = useLanguage()
   const showSubcategoryBadge = meta.subcategory !== meta.category
   const visibleTags = meta.tags.slice(0, 3)
   const extraTagCount = meta.tags.length - visibleTags.length
@@ -119,8 +123,8 @@ const PromptTemplateCard = memo(function PromptTemplateCard({
         <NearViewportImage src={meta.imageUrl} alt={meta.title} className="h-28 w-28 rounded-xl ring-1 ring-zinc-950/[0.04] dark:ring-white/10" />
         <div className="flex min-w-0 flex-col">
           <div className="mb-1.5 flex flex-wrap items-center gap-1">
-            <TemplateBadge>{meta.category}</TemplateBadge>
-            {showSubcategoryBadge && <TemplateBadge tone="ink">{meta.subcategory}</TemplateBadge>}
+            <TemplateBadge>{getPromptTemplateCategoryLabel(meta.category, language)}</TemplateBadge>
+            {showSubcategoryBadge && <TemplateBadge tone="ink">{getPromptTemplateSubcategoryLabel(meta.subcategory, language)}</TemplateBadge>}
           </div>
           <h3 className="line-clamp-2 text-[14px] font-semibold leading-snug text-zinc-950 dark:text-zinc-50">
             {meta.title}
@@ -170,6 +174,7 @@ function TemplateDetailPanel({
   onZoom: (src: string, alt: string) => void
   onClose?: () => void
 }) {
+  const language = useLanguage()
   const showSubcategoryBadge = meta.subcategory !== meta.category
   const zoomTooltip = useTooltip()
 
@@ -180,7 +185,7 @@ function TemplateDetailPanel({
           type="button"
           onClick={onClose}
           className="absolute right-4 top-3 rounded-full p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-white/[0.06] dark:hover:text-zinc-100"
-          aria-label="关闭模板详情"
+          aria-label={t('promptLibrary.closeDetail')}
         >
           <CloseIcon className="h-5 w-5" />
         </button>
@@ -188,8 +193,8 @@ function TemplateDetailPanel({
 
       <div className={`mb-4 ${compact ? 'pr-12' : ''}`}>
         <div className="mb-3 flex flex-wrap items-center gap-1.5">
-          <TemplateBadge>{meta.category}</TemplateBadge>
-          {showSubcategoryBadge && <TemplateBadge tone="ink">{meta.subcategory}</TemplateBadge>}
+          <TemplateBadge>{getPromptTemplateCategoryLabel(meta.category, language)}</TemplateBadge>
+          {showSubcategoryBadge && <TemplateBadge tone="ink">{getPromptTemplateSubcategoryLabel(meta.subcategory, language)}</TemplateBadge>}
           <TemplateBadge tone="warm">{meta.recommendedSize}</TemplateBadge>
         </div>
         <h3 className={`${compact ? 'text-lg' : 'text-xl'} font-bold leading-tight text-zinc-950 dark:text-zinc-50`}>{meta.title}</h3>
@@ -203,7 +208,7 @@ function TemplateDetailPanel({
             {...zoomTooltip.handlers}
             onClick={() => onZoom(meta.imageUrl!, meta.title)}
             className="group relative flex max-w-full overflow-hidden rounded-3xl border border-zinc-200/70 bg-zinc-50 shadow-sm transition hover:border-emerald-400/70 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-emerald-500/40 dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-emerald-300/40"
-            aria-label="放大查看示例图"
+            aria-label={t('promptLibrary.zoomImage')}
           >
             <PromptTemplateImage
               src={meta.imageUrl}
@@ -216,7 +221,7 @@ function TemplateDetailPanel({
               <ZoomInIcon />
             </span>
           </button>
-          <ViewportTooltip {...zoomTooltip.tooltipProps} className="whitespace-nowrap">放大查看示例图</ViewportTooltip>
+          <ViewportTooltip {...zoomTooltip.tooltipProps} className="whitespace-nowrap">{t('promptLibrary.zoomImage')}</ViewportTooltip>
         </div>
       )}
 
@@ -227,7 +232,7 @@ function TemplateDetailPanel({
           className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300"
         >
           <ApplyIcon />
-          填入提示词
+          {t('promptLibrary.apply')}
         </button>
         <button
           type="button"
@@ -235,7 +240,7 @@ function TemplateDetailPanel({
           className="flex items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
         >
           <AppendIcon />
-          追加到末尾
+          {t('promptLibrary.append')}
         </button>
       </div>
 
@@ -246,7 +251,7 @@ function TemplateDetailPanel({
           className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
         >
           <CopyIcon className="h-3.5 w-3.5" />
-          复制模板
+          {t('promptLibrary.copyTemplate')}
         </button>
         {meta.sourceUrl && (
           <a
@@ -255,7 +260,7 @@ function TemplateDetailPanel({
             rel="noreferrer"
             className="flex items-center justify-center rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-900 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
           >
-            查看原帖
+            {t('promptLibrary.viewSource')}
           </a>
         )}
       </div>
@@ -263,7 +268,7 @@ function TemplateDetailPanel({
       <div className="mt-5">
         <div className="mb-2 flex items-center justify-between gap-2">
           <div className="text-xs font-bold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">Prompt</div>
-          <span className="text-xs tabular-nums text-zinc-400 dark:text-zinc-500">{details ? `${details.prompt.length} 字符` : '加载中…'}</span>
+          <span className="text-xs tabular-nums text-zinc-400 dark:text-zinc-500">{details ? t('promptLibrary.charCount', { count: details.prompt.length }) : t('promptLibrary.loading')}</span>
         </div>
         <div
           data-selectable-text
@@ -273,7 +278,7 @@ function TemplateDetailPanel({
           }`}
         >
           {details ? details.prompt : (
-            <div className="space-y-3 pt-1" aria-label="正在加载提示词正文">
+            <div className="space-y-3 pt-1" aria-label={t('promptLibrary.loadingPrompt')}>
               <div className="h-3 w-full animate-pulse rounded bg-zinc-200/80 dark:bg-white/10" />
               <div className="h-3 w-11/12 animate-pulse rounded bg-zinc-200/80 dark:bg-white/10" />
               <div className="h-3 w-4/5 animate-pulse rounded bg-zinc-200/80 dark:bg-white/10" />
@@ -304,11 +309,12 @@ function TemplateDetailPanel({
 const RENDER_BATCH_SIZE = 60
 
 function CatalogSkeleton() {
+  useLanguage()
   return (
     <div>
       <div className="mb-4 flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
         <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-emerald-500/30 border-t-emerald-600" />
-        正在加载模板目录…
+        {t('promptLibrary.loadingCatalog')}
       </div>
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
         {Array.from({ length: 6 }, (_, i) => (
@@ -335,6 +341,7 @@ export default function PromptLibraryModal() {
   const setPrompt = useStore((s) => s.setPrompt)
   const showToast = useStore((s) => s.showToast)
   const setConfirmDialog = useStore((s) => s.setConfirmDialog)
+  const language = useLanguage()
 
   const mobileListRef = useRef<HTMLDivElement>(null)
   const desktopListRef = useRef<HTMLElement>(null)
@@ -510,24 +517,24 @@ export default function PromptLibraryModal() {
     const writeTemplate = () => {
       void getPromptForMeta(meta).then((text) => {
         if (!text) {
-          showToast('模板正文加载失败，请稍后重试', 'error')
+          showToast(t('promptLibrary.loadFailedRetry'), 'error')
           return
         }
         setPrompt(text)
         close()
-        showToast('已填入模板', 'success')
+        showToast(t('promptLibrary.appliedToast'), 'success')
         focusPromptInput()
       }).catch((err) => {
         console.error(err)
-        showToast('模板正文加载失败，请检查网络后重试', 'error')
+        showToast(t('promptLibrary.loadFailedNetwork'), 'error')
       })
     }
 
     if (prompt.trim()) {
       setConfirmDialog({
-        title: '替换当前提示词',
-        message: '当前输入框已有内容，确定要用模板替换吗？',
-        confirmText: '替换',
+        title: t('promptLibrary.replaceTitle'),
+        message: t('promptLibrary.replaceMessage'),
+        confirmText: t('promptLibrary.replaceConfirm'),
         tone: 'warning',
         action: writeTemplate,
       })
@@ -540,16 +547,16 @@ export default function PromptLibraryModal() {
   const appendTemplate = (meta: PromptTemplateMeta) => {
     void getPromptForMeta(meta).then((text) => {
       if (!text) {
-        showToast('模板正文加载失败，请稍后重试', 'error')
+        showToast(t('promptLibrary.loadFailedRetry'), 'error')
         return
       }
       setPrompt(prompt.trim() ? `${prompt.trimEnd()}\n\n${text}` : text)
       close()
-      showToast('已追加模板', 'success')
+      showToast(t('promptLibrary.appendedToast'), 'success')
       focusPromptInput()
     }).catch((err) => {
       console.error(err)
-      showToast('模板正文加载失败，请检查网络后重试', 'error')
+      showToast(t('promptLibrary.loadFailedNetwork'), 'error')
     })
   }
 
@@ -558,9 +565,9 @@ export default function PromptLibraryModal() {
       const text = await getPromptForMeta(meta)
       if (!text) throw new Error('模板正文为空')
       await copyTextToClipboard(text)
-      showToast('模板提示词已复制', 'success')
+      showToast(t('promptLibrary.copiedToast'), 'success')
     } catch (err) {
-      showToast(getClipboardFailureMessage('复制失败', err), 'error')
+      showToast(getClipboardFailureMessage(t('common.copyFailed'), err), 'error')
     }
   }
 
@@ -574,7 +581,7 @@ export default function PromptLibraryModal() {
       data-no-drag-select
       role="dialog"
       aria-modal="true"
-      aria-label="提示词模板库"
+      aria-label={t('promptLibrary.title')}
       className="fixed inset-0 bg-[#f8faf5] dark:bg-zinc-950"
       style={{ paddingTop: 'var(--safe-area-top)' }}
       onClick={close}
@@ -588,23 +595,21 @@ export default function PromptLibraryModal() {
             <div className="min-w-0">
               <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-300" />
-                提示词模板库
+                {t('promptLibrary.title')}
               </div>
             </div>
 
             <div className="flex items-center justify-between gap-3 lg:justify-end">
               <div className="hidden items-center gap-2 rounded-2xl border border-zinc-200/70 bg-zinc-50 px-3 py-2 text-xs tabular-nums text-zinc-500 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-400 sm:flex">
-                <span className="font-semibold text-zinc-800 dark:text-zinc-100">{totalCount}</span>
-                个模板
+                <span>{t('promptLibrary.totalTemplates', { count: totalCount })}</span>
                 <span className="h-3 w-px bg-zinc-200 dark:bg-white/[0.1]" />
-                <span className="font-semibold text-zinc-800 dark:text-zinc-100">{PROMPT_TEMPLATE_CATEGORIES.length}</span>
-                类
+                <span>{t('promptLibrary.totalCategories', { count: PROMPT_TEMPLATE_CATEGORIES.length })}</span>
               </div>
               <button
                 type="button"
                 onClick={close}
                 className="rounded-full p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-white/[0.06] dark:hover:text-zinc-100"
-                aria-label="关闭模板库"
+                aria-label={t('promptLibrary.closeLibrary')}
               >
                 <CloseIcon className="h-5 w-5" />
               </button>
@@ -619,32 +624,32 @@ export default function PromptLibraryModal() {
                 type="button"
                 onClick={close}
                 className="rounded-full bg-white p-1.5 text-zinc-500 shadow-sm transition hover:bg-zinc-50 hover:text-zinc-800 dark:bg-zinc-900 dark:hover:bg-white/[0.08] dark:hover:text-zinc-100"
-                aria-label="关闭模板库"
+                aria-label={t('promptLibrary.closeLibrary')}
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
             </div>
 
             <label className="block pr-10 lg:pr-0">
-              <span className="mb-2 block text-xs font-bold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">Search</span>
+              <span className="mb-2 block text-xs font-bold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">{t('promptLibrary.searchLabel')}</span>
               <div className="flex items-center gap-2 rounded-2xl border border-zinc-200/80 bg-white px-3 py-2.5 shadow-sm transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-500/10 dark:border-white/[0.08] dark:bg-zinc-900 dark:focus-within:border-emerald-400 dark:focus-within:ring-emerald-400/15">
                 <SearchIcon />
                 <input
                   type="search"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="搜索：电商 / RAG / RAW"
+                  placeholder={t('promptLibrary.searchPlaceholder')}
                   className="min-w-0 flex-1 bg-transparent text-sm text-zinc-800 outline-none placeholder:text-zinc-400 dark:text-zinc-100 dark:placeholder:text-zinc-500"
-                  aria-label="搜索模板"
+                  aria-label={t('promptLibrary.searchLabel')}
                 />
               </div>
             </label>
 
             <div className={`mt-4 grid gap-2 lg:hidden ${showSubcategoryFilter ? 'grid-cols-2' : 'grid-cols-1'}`}>
               <label className="block">
-                <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">分类</span>
+                <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">{t('promptLibrary.categoryLabel')}</span>
                 <select
-                  aria-label="模板分类"
+                  aria-label={t('promptLibrary.categoryLabel')}
                   value={category}
                   onChange={(event) => {
                     const nextCategory = event.target.value as CategoryFilter
@@ -653,25 +658,25 @@ export default function PromptLibraryModal() {
                   }}
                   className="w-full rounded-2xl border border-zinc-200/80 bg-white px-3 py-2.5 text-sm text-zinc-800 shadow-sm outline-none transition focus:border-emerald-400 dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-emerald-400"
                 >
-                  <option value={ALL_CATEGORY}>全部模板</option>
+                  <option value={ALL_CATEGORY}>{t('promptLibrary.allTemplates')}</option>
                   {PROMPT_TEMPLATE_CATEGORIES.map((item) => (
-                    <option key={item} value={item}>{item}</option>
+                    <option key={item} value={item}>{getPromptTemplateCategoryLabel(item, language)}</option>
                   ))}
                 </select>
               </label>
 
               {showSubcategoryFilter && (
                 <label className="block">
-                  <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">细分</span>
+                  <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">{t('promptLibrary.subcategoryLabel')}</span>
                   <select
-                    aria-label="模板细分"
+                    aria-label={t('promptLibrary.subcategoryLabel')}
                     value={subcategory}
                     onChange={(event) => setSubcategory(event.target.value as SubcategoryFilter)}
                     className="w-full rounded-2xl border border-zinc-200/80 bg-white px-3 py-2.5 text-sm text-zinc-800 shadow-sm outline-none transition focus:border-emerald-400 dark:border-white/[0.08] dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-emerald-400"
                   >
-                    <option value={ALL_SUBCATEGORY}>全部细分</option>
+                    <option value={ALL_SUBCATEGORY}>{t('promptLibrary.allSubcategories')}</option>
                     {availableSubcategories.map((item) => (
-                      <option key={item} value={item}>{item}</option>
+                      <option key={item} value={item}>{getPromptTemplateSubcategoryLabel(item, language)}</option>
                     ))}
                   </select>
                 </label>
@@ -679,7 +684,7 @@ export default function PromptLibraryModal() {
             </div>
 
             <div className="mt-5 hidden lg:block">
-              <div className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">Category</div>
+              <div className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">{t('promptLibrary.categoryLabel')}</div>
               <div className="space-y-1.5">
                 <button
                   type="button"
@@ -693,7 +698,7 @@ export default function PromptLibraryModal() {
                       : 'text-zinc-600 hover:bg-white/75 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/[0.06] dark:hover:text-white'
                   }`}
                 >
-                  <span>全部模板</span>
+                  <span>{t('promptLibrary.allTemplates')}</span>
                   <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${category === ALL_CATEGORY ? 'bg-white/15 dark:bg-zinc-950/10' : 'bg-white/80 text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-400'}`}>
                     {totalCount}
                   </span>
@@ -712,7 +717,7 @@ export default function PromptLibraryModal() {
                         : 'text-zinc-600 hover:bg-white/75 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/[0.06] dark:hover:text-white'
                     }`}
                   >
-                    <span className="min-w-0 truncate">{item}</span>
+                    <span className="min-w-0 truncate">{getPromptTemplateCategoryLabel(item, language)}</span>
                     <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${category === item ? 'bg-white/15 dark:bg-emerald-950/10' : 'bg-white/80 text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-400'}`}>
                       {categoryCounts.get(item) ?? 0}
                     </span>
@@ -723,7 +728,7 @@ export default function PromptLibraryModal() {
 
             {showSubcategoryFilter && (
             <div className="mt-5 hidden lg:block">
-              <div className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">Subcategory</div>
+              <div className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">{t('promptLibrary.subcategoryLabel')}</div>
               <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
                 <button
                   type="button"
@@ -734,7 +739,7 @@ export default function PromptLibraryModal() {
                       : 'text-zinc-600 hover:bg-white/75 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/[0.06] dark:hover:text-white'
                   }`}
                 >
-                  <span className="truncate">全部细分</span>
+                  <span className="truncate">{t('promptLibrary.allSubcategories')}</span>
                   <span className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${subcategory === ALL_SUBCATEGORY ? 'bg-white/15 dark:bg-zinc-950/10' : 'bg-white/80 text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-400'}`}>
                     {categoryMetas.length}
                   </span>
@@ -750,7 +755,7 @@ export default function PromptLibraryModal() {
                         : 'text-zinc-600 hover:bg-white/75 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/[0.06] dark:hover:text-white'
                     }`}
                   >
-                    <span className="min-w-0 truncate">{item}</span>
+                    <span className="min-w-0 truncate">{getPromptTemplateSubcategoryLabel(item, language)}</span>
                     <span className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${subcategory === item ? 'bg-white/15 dark:bg-emerald-950/10' : 'bg-white/80 text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-400'}`}>
                       {subcategoryCounts.get(item) ?? 0}
                     </span>
@@ -761,8 +766,8 @@ export default function PromptLibraryModal() {
             )}
 
             <div className="mt-5 hidden rounded-2xl border border-emerald-200/70 bg-white/70 p-3 text-xs leading-relaxed text-zinc-500 dark:border-emerald-400/10 dark:bg-white/[0.03] dark:text-zinc-400 lg:block">
-              <div className="mb-1 font-bold text-zinc-800 dark:text-zinc-100">筛选原则</div>
-              写真、摄影、文档教程分开归类；细分优先贴近真实用途，例如人像写真、知识图谱、屏幕样机、报告模板和研究论文图。
+              <div className="mb-1 font-bold text-zinc-800 dark:text-zinc-100">{t('promptLibrary.filterNoteTitle')}</div>
+              {t('promptLibrary.filterNoteBody')}
             </div>
           </aside>
 
@@ -771,14 +776,18 @@ export default function PromptLibraryModal() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                    {subcategory !== ALL_SUBCATEGORY ? subcategory : category === ALL_CATEGORY ? '全部模板' : category}
+                    {subcategory !== ALL_SUBCATEGORY
+                      ? getPromptTemplateSubcategoryLabel(subcategory, language)
+                      : category === ALL_CATEGORY
+                        ? t('promptLibrary.allTemplates')
+                        : getPromptTemplateCategoryLabel(category, language)}
                   </div>
                   <div className="mt-0.5 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
-                    {filteredTemplates.length} 个结果{deferredQuery.trim() ? ` · ${deferredQuery.trim()}` : ''}
+                    {t('promptLibrary.resultCount', { count: filteredTemplates.length })}{deferredQuery.trim() ? ` · ${deferredQuery.trim()}` : ''}
                   </div>
                 </div>
                 <div className="hidden sm:block">
-                  <TemplateBadge tone="ink">实用精选</TemplateBadge>
+                  <TemplateBadge tone="ink">{t('promptLibrary.curatedBadge')}</TemplateBadge>
                 </div>
               </div>
             </div>
@@ -787,13 +796,13 @@ export default function PromptLibraryModal() {
               {!metas && !catalogError && <CatalogSkeleton />}
               {catalogError && (
                 <div className="flex min-h-[240px] flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-zinc-300 bg-white/60 p-6 text-center text-sm text-zinc-600 dark:border-white/[0.12] dark:bg-white/[0.03] dark:text-zinc-300">
-                  <p>模板目录加载失败，请检查网络后重试。</p>
+                  <p>{t('promptLibrary.catalogError')}</p>
                   <button
                     type="button"
                     onClick={() => setCatalogError(false)}
                     className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
                   >
-                    重试
+                    {t('common.retry')}
                   </button>
                 </div>
               )}
@@ -802,9 +811,9 @@ export default function PromptLibraryModal() {
                   <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-300">
                     <SearchIcon />
                   </div>
-                  <div className="text-sm font-bold text-zinc-800 dark:text-zinc-100">没有匹配模板</div>
+                  <div className="text-sm font-bold text-zinc-800 dark:text-zinc-100">{t('promptLibrary.emptyTitle')}</div>
                   <p className="mt-1 max-w-xs text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-                    换一个关键词，或切回全部分类查看内置模板。
+                    {t('promptLibrary.emptyHint')}
                   </p>
                 </div>
               ) : null}
@@ -823,14 +832,14 @@ export default function PromptLibraryModal() {
                   </div>
                   <div ref={sentinelRef} aria-hidden="true" className="h-1" />
                   <div className="mt-4 flex items-center justify-center gap-3 text-xs text-zinc-400 dark:text-zinc-500">
-                    <span className="tabular-nums">已显示 {shownCount} / {filteredTemplates.length}</span>
+                    <span className="tabular-nums">{t('promptLibrary.shownCount', { shown: shownCount, total: filteredTemplates.length })}</span>
                     {filteredTemplates.length > visibleLimit && (
                       <button
                         type="button"
                         onClick={() => setVisibleLimit((limit) => limit + RENDER_BATCH_SIZE)}
                         className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 font-semibold text-zinc-600 transition hover:border-emerald-300 hover:text-emerald-700 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:text-emerald-300"
                       >
-                        加载更多
+                        {t('promptLibrary.loadMore')}
                       </button>
                     )}
                   </div>
@@ -853,7 +862,7 @@ export default function PromptLibraryModal() {
               />
             ) : (
               <div className="flex min-h-full items-center justify-center p-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
-                {metas ? '当前筛选下暂无模板。' : '正在准备模板目录…'}
+                {metas ? t('promptLibrary.noFiltered') : t('promptLibrary.preparingCatalog')}
               </div>
             )}
           </aside>
@@ -899,7 +908,7 @@ export default function PromptLibraryModal() {
             onClick={closeZoomImage}
             className="absolute right-4 top-4 rounded-full bg-white/10 p-3 text-white transition hover:bg-white/18 focus:outline-none focus:ring-2 focus:ring-white/50 sm:right-6 sm:top-6"
             style={{ marginTop: 'var(--safe-area-top)' }}
-            aria-label="关闭示例图预览"
+            aria-label={t('promptLibrary.closePreview')}
           >
             <CloseIcon className="h-5 w-5" />
           </button>

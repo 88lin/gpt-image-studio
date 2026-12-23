@@ -286,14 +286,9 @@ export default function TaskCard({
                 {duration}
               </span>
             ) : (
-              <>
-                <span className="scrim-chip text-[10px] sm:text-xs px-1.5 py-0.5 font-mono">
-                  {coverRatio}
-                </span>
-                <span className="scrim-chip text-white/90 text-[10px] sm:text-xs px-1.5 py-0.5 font-medium">
-                  {coverSize}
-                </span>
-              </>
+              <span className="rounded bg-scrim-strong px-1.5 py-0.5 text-[10px] font-mono text-white backdrop-blur-sm whitespace-nowrap sm:text-xs">
+                {coverRatio} · {coverSize}
+              </span>
             )}
           </div>
         </div>

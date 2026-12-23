@@ -1,3 +1,5 @@
+import type { Language } from '../types'
+
 export const IMAGE2HUB_PROMPT_TEMPLATE_CATEGORIES = [
   '运营',
   'APP',
@@ -98,3 +100,105 @@ export const PROMPT_TEMPLATE_SUBCATEGORIES = [
 ] as const
 
 export type PromptTemplateSubcategory = typeof PROMPT_TEMPLATE_SUBCATEGORIES[number]
+
+export const PROMPT_TEMPLATE_CATEGORY_LABELS_EN: Record<PromptTemplateCategory, string> = {
+  运营: 'Marketing',
+  APP: 'App',
+  海报: 'Poster',
+  插画: 'Illustration',
+  卡通IP: 'Cartoon IP',
+  'UI 与界面': 'UI & interface',
+  图表与信息图: 'Charts & infographics',
+  海报与排版: 'Posters & typography',
+  商品与电商: 'Product & e-commerce',
+  品牌与空间: 'Brand & space',
+  人物写真: 'Portraits',
+  摄影与写实: 'Photography & realism',
+  文档与教程: 'Docs & tutorials',
+}
+
+export const PROMPT_TEMPLATE_SUBCATEGORY_LABELS_EN: Record<PromptTemplateSubcategory, string> = {
+  '3D海报': '3D poster',
+  KV海报: 'Key visual poster',
+  'App 图标': 'App icon',
+  金刚区图标: 'App grid icon',
+  空状态: 'Empty state',
+  启动页: 'Splash screen',
+  引导页: 'Onboarding screen',
+  功能图: 'Feature graphic',
+  应用截图: 'App screenshot',
+  电影海报: 'Movie poster',
+  拼贴海报: 'Collage poster',
+  艺术海报: 'Art poster',
+  渐变艺术: 'Gradient art',
+  科技海报: 'Tech poster',
+  黏土风格: 'Clay style',
+  多巴胺: 'Dopamine style',
+  夸张风格: 'Exaggerated style',
+  扁平: 'Flat style',
+  情景故事: 'Story scene',
+  '3D': '3D',
+  治愈: 'Healing',
+  超现实叙事: 'Surreal narrative',
+  表现主义肖像: 'Expressionist portrait',
+  卡通IP: 'Cartoon IP',
+  'AI Bot IP 角色设计': 'AI bot character design',
+  软雕塑角色: 'Soft sculpture character',
+  毛绒角色: 'Plush character',
+  '移动 App': 'Mobile app',
+  产品界面: 'Product interface',
+  网页仪表盘: 'Web dashboard',
+  社媒截图: 'Social media screenshot',
+  'UI 系统': 'UI system',
+  屏幕样机: 'Device mockup',
+  信息图: 'Infographic',
+  知识图谱: 'Knowledge graph',
+  数据可视化: 'Data visualization',
+  技术拆解: 'Technical breakdown',
+  研究论文图: 'Research figure',
+  地图时间线: 'Map timeline',
+  活动海报: 'Event poster',
+  字体排版: 'Typography',
+  插画艺术: 'Illustration art',
+  出版物: 'Publication',
+  商品广告: 'Product ad',
+  包装卖点: 'Packaging highlights',
+  电商详情: 'Product detail page',
+  '品牌 VI': 'Brand VI',
+  '联名 Campaign': 'Collab campaign',
+  建筑空间: 'Architecture',
+  室内场景: 'Interior scene',
+  品牌与空间: 'Brand & space',
+  人像写真: 'Portrait',
+  情侣写真: 'Couple portrait',
+  时尚写真: 'Fashion portrait',
+  生活写真: 'Lifestyle portrait',
+  写实摄影: 'Realistic photography',
+  街拍摄影: 'Street photography',
+  产品摄影: 'Product photography',
+  美食摄影: 'Food photography',
+  电影感摄影: 'Cinematic photography',
+  风景摄影: 'Landscape photography',
+  文档出版: 'Document publishing',
+  说明文档: 'Instruction manual',
+  报告模板: 'Report template',
+  教程步骤: 'Tutorial steps',
+  菜谱食谱: 'Recipe',
+  手写笔记: 'Handwritten notes',
+  手账素材: 'Scrapbook elements',
+  旅行城市: 'Travel & city',
+  流程图: 'Flowchart',
+  手绘风格: 'Hand-drawn style',
+  卡通风格: 'Cartoon style',
+  通用模板: 'General template',
+}
+
+export function getPromptTemplateCategoryLabel(category: string, language: Language) {
+  if (language !== 'en') return category
+  return PROMPT_TEMPLATE_CATEGORY_LABELS_EN[category as PromptTemplateCategory] ?? category
+}
+
+export function getPromptTemplateSubcategoryLabel(subcategory: string, language: Language) {
+  if (language !== 'en') return subcategory
+  return PROMPT_TEMPLATE_SUBCATEGORY_LABELS_EN[subcategory as PromptTemplateSubcategory] ?? subcategory
+}
