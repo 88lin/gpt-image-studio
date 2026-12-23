@@ -30,7 +30,7 @@
     {
       "id": "lyzm",
       "name": "生图小站",
-      "description": "[生图小站](https://llm.lyzm.xyz/sign-up?aff=kdsN) 提供 OpenAI 兼容的文生图和图生图接口，注册后填写本站的 API Key 即可使用。",
+      "description": "[生图小站](https://llm.lyzm.xyz/sign-up?aff=kdsN) 是一家低价可靠的 API 生图中转服务提供商，主要提供 gpt-image-2.6、gpt-image-2.5、gpt-image-2 生图模型的高稳定中转能力，生图每张0.003。受邀注册送$10 体验金，可免费调用生成2500张图。支持QQ邮箱注册，验证码可能在垃圾邮件里，注意查看。注册后填写 API Key 即可使用。",
       "provider": "openai",
       "baseUrl": "https://llm.lyzm.xyz/v1",
       "apiKey": "",
