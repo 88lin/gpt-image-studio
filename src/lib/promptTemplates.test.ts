@@ -13,6 +13,7 @@ import { WEB_GALLERY_PROMPT_TEMPLATES } from './webGalleryPromptTemplates'
 import { TRANSLATED_GALLERY_PROMPT_TEMPLATES } from './translatedGalleryPromptTemplates'
 import { REPOSITORY_PROMPT_TEMPLATES } from './repositoryPromptTemplates'
 import { CURATED_WEB_PROMPT_TEMPLATES } from './curatedWebPromptTemplates'
+import { SITE_PROMPT_TEMPLATES } from './sitePromptTemplates'
 
 function chineseCharacterRatio(text: string) {
   const lettersAndNumbers = Array.from(text).filter((char) => /[\p{L}\p{N}]/u.test(char))
@@ -403,6 +404,18 @@ describe('promptTemplates', () => {
       category: '摄影与写实',
       subcategory: '写实摄影',
     })
+  })
+
+  it('preserves imported site templates verbatim without silent dedup drops', () => {
+    const byId = new Map(BUILT_IN_PROMPT_TEMPLATES.map((template) => [template.id, template]))
+    expect(SITE_PROMPT_TEMPLATES.length).toBeGreaterThan(3000)
+    for (const template of SITE_PROMPT_TEMPLATES) {
+      expect(byId.get(template.id)).toEqual(template)
+    }
+    for (const prefix of ['miku-p-', 'morio-p-', 'igly-p-', 'motuart-p-', 'ideart-p-', 'ailoft-p-']) {
+      expect(SITE_PROMPT_TEMPLATES.some((template) => template.id.startsWith(prefix))).toBe(true)
+    }
+    expect(BUILT_IN_PROMPT_TEMPLATES.length).toBe(1802 + SITE_PROMPT_TEMPLATES.length)
   })
 
   it('uses unique ids', () => {

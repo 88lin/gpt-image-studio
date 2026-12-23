@@ -7,6 +7,7 @@ import { WEB_GALLERY_PROMPT_TEMPLATES } from './webGalleryPromptTemplates'
 import { TRANSLATED_GALLERY_PROMPT_TEMPLATES } from './translatedGalleryPromptTemplates'
 import { REPOSITORY_PROMPT_TEMPLATES } from './repositoryPromptTemplates'
 import { CURATED_WEB_PROMPT_TEMPLATES } from './curatedWebPromptTemplates'
+import { SITE_PROMPT_TEMPLATES } from './sitePromptTemplates'
 
 const BASE_PROMPT_TEMPLATES: PromptTemplateInput[] = [
   {
@@ -9486,4 +9487,5 @@ export const EXPANDED_PROMPT_TEMPLATES: PromptTemplateInput[] = [
   ...TRANSLATED_GALLERY_PROMPT_TEMPLATES,
   ...REPOSITORY_PROMPT_TEMPLATES,
   ...CURATED_WEB_PROMPT_TEMPLATES,
+  ...SITE_PROMPT_TEMPLATES,
 ]

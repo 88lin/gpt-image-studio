@@ -237,7 +237,7 @@
     "unableToSaveData": "Unable to save data"
   },
   "appearanceSettingsTab": {
-    "codeBlocksUseMapleMonoNfCn": "Code blocks use Maple Mono NF CN by default.",
+    "codeBlocksUseMapleMonoNfCn": "Code blocks use the system monospace font by default with no font download; the built-in font is Maple Mono NF CN (large files).",
     "codeFont": "Code font",
     "color": "Color",
     "colorMode": "Color mode",
@@ -249,7 +249,7 @@
     "interfaceLanguage": "Interface language",
     "language": "Language",
     "light": "Light",
-    "theBuiltInFontIsHarmonyosSans": "The built-in font is HarmonyOS Sans SC. “System font” uses your device’s default."
+    "theBuiltInFontIsHarmonyosSans": "Uses the system font by default with no font download; the built-in font is HarmonyOS Sans SC (large files)."
   },
   "appMessages": {
     "anInputImageIsMissing": "An input image is missing",

@@ -233,7 +233,7 @@
     "unableToSaveData": "无法保存数据"
   },
   "appearanceSettingsTab": {
-    "codeBlocksUseMapleMonoNfCn": "内置字体为 Maple Mono NF CN，用于代码块。",
+    "codeBlocksUseMapleMonoNfCn": "代码块默认使用系统等宽字体，无需下载字体文件；内置字体为 Maple Mono NF CN，体积较大。",
     "codeFont": "代码字体",
     "color": "颜色",
     "colorMode": "颜色模式",
@@ -245,7 +245,7 @@
     "interfaceLanguage": "界面语言",
     "language": "语言",
     "light": "浅色",
-    "theBuiltInFontIsHarmonyosSans": "内置字体为 HarmonyOS Sans SC；选择“系统字体”时使用系统默认的字体。"
+    "theBuiltInFontIsHarmonyosSans": "默认使用系统字体，无需下载字体文件；内置字体为 HarmonyOS Sans SC，体积较大。"
   },
   "appMessages": {
     "anInputImageIsMissing": "输入图片已不存在",

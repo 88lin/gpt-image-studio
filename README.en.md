@@ -413,7 +413,7 @@ The following variables apply to all deployment methods:
 | `VITE_PREVENT_PRESET_CONFIG_DELETION=true` | `PREVENT_PRESET_CONFIG_DELETION=true` | Prevents deleting preset profiles and custom providers bundled with presets without locking their parameters; regular profiles are unaffected |
 | `VITE_SHOW_PRESET_CONFIG_ONLY=true` | `SHOW_PRESET_CONFIG_ONLY=true` | Restricts users to current preset profiles only—disables creating, duplicating, deleting, or reordering profiles, switching providers, and managing custom providers. Parameters remain editable unless locked, and API key is always editable |
 | `VITE_SHOW_CONFIG_CHANGE_DIALOG=false` | `SHOW_CONFIG_CHANGE_DIALOG=false` | Skips the confirmation dialog when importing configurations via links (enabled by default; identical existing configurations never show a dialog) |
-| `VITE_DEFAULT_UI_FONT` | `DEFAULT_UI_FONT` | Default interface font: `builtin` (default), `system`, or the name of a locally installed font |
+| `VITE_DEFAULT_UI_FONT` | `DEFAULT_UI_FONT` | Default interface font: `system` (default), `builtin`, or the name of a locally installed font |
 | `VITE_DEFAULT_MONO_FONT` | `DEFAULT_MONO_FONT` | Default code font; accepts the same values as `VITE_DEFAULT_UI_FONT` |
 | `VITE_BUILTIN_FONT_SOURCE` | `BUILTIN_FONT_SOURCE` | Built-in font source: `cdn` (default, public CDN) or `local` (files in [`fonts/`](fonts)) |
 

@@ -20,7 +20,8 @@ const FONT_SLOTS = {
     cssVar: '--font-ui-sans',
     cdnCss: 'https://cdn.jsdmirror.com/npm/@lobehub/webfont-harmony-sans-sc@1.0.0/css/index.css',
     deployValue: readRuntimeEnv(import.meta.env.VITE_DEFAULT_UI_FONT),
-    loadLocal: () => import('../../fonts/harmonyos-sans-sc.css'),
+    // 用构建期 define 常量决定分支：网页 CDN 构建时在模块解析前裁掉本地 30MB 字体文件，Tauri local 构建仍保留
+    loadLocal: () => (__BUILTIN_FONT_SOURCE__ === 'local' ? import('../../fonts/harmonyos-sans-sc.css') : Promise.resolve()),
   },
   mono: {
     family: 'Maple Mono NF CN',
@@ -28,7 +29,7 @@ const FONT_SLOTS = {
     cssVar: '--font-mono',
     cdnCss: 'https://fontsapi.zeoseven.com/442/main/result.css',
     deployValue: readRuntimeEnv(import.meta.env.VITE_DEFAULT_MONO_FONT),
-    loadLocal: () => import('../../fonts/maple-mono-nf-cn.css'),
+    loadLocal: () => (__BUILTIN_FONT_SOURCE__ === 'local' ? import('../../fonts/maple-mono-nf-cn.css') : Promise.resolve()),
   },
 }
 
@@ -36,11 +37,12 @@ export function normalizeFontMode(value: unknown): FontMode {
   return FONT_MODES.includes(value as FontMode) ? value as FontMode : 'default'
 }
 
-/** 解析部署默认值：builtin 为内置字体，system 为系统字体，其他非空字符串视为自定义字体名称，未设置时为内置字体 */
+/** 解析部署默认值：builtin 为内置字体，system 为系统字体，其他非空字符串视为自定义字体名称；未设置时默认系统字体，避免首屏下载十几 MB 字体 */
 export function parseDeployFont(value: string): ResolvedFont {
   const raw = value.trim()
   const lower = raw.toLowerCase()
-  if (!raw || lower === 'builtin') return { source: 'builtin' }
+  if (!raw || lower === 'system') return { source: 'system' }
+  if (lower === 'builtin') return { source: 'builtin' }
   if (lower === 'system') return { source: 'system' }
   return { source: 'custom', name: raw }
 }

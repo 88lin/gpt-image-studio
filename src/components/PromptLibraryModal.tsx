@@ -1,25 +1,33 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  BUILT_IN_PROMPT_TEMPLATES,
   PROMPT_TEMPLATE_CATEGORIES,
-  getPromptTemplateSubcategories,
-  getPromptTemplatesByFilters,
-  searchPromptTemplates,
-  type PromptTemplate,
+  PROMPT_TEMPLATE_SUBCATEGORIES,
   type PromptTemplateCategory,
   type PromptTemplateSubcategory,
-} from '../lib/promptTemplates'
+} from '../lib/promptTemplateCategories'
+import {
+  getCachedTemplateDetails,
+  loadPromptCatalogMeta,
+  loadTemplateDetails,
+  searchCatalogTemplates,
+  warmPromptCatalog,
+  type PromptTemplateMeta,
+} from '../lib/promptLibraryCatalog'
 import { copyTextToClipboard, getClipboardFailureMessage } from '../lib/clipboard'
 import { useStore } from '../store'
 import { useDialogLayer } from '../hooks/useDialogLayer'
+import { useTooltip } from '../hooks/useTooltip'
 import { CloseIcon, CopyIcon } from './icons'
-import { PromptTemplateImage } from './PromptTemplateImage'
+import { NearViewportImage, PromptTemplateImage } from './PromptTemplateImage'
+import ViewportTooltip from './ViewportTooltip'
 
 const ALL_CATEGORY = '全部' as const
 type CategoryFilter = typeof ALL_CATEGORY | PromptTemplateCategory
 const ALL_SUBCATEGORY = '全部细分' as const
 type SubcategoryFilter = typeof ALL_SUBCATEGORY | PromptTemplateSubcategory
+
+type TemplateDetails = { prompt: string; tips: string[] }
 
 function focusPromptInput() {
   window.requestAnimationFrame(() => {
@@ -36,7 +44,7 @@ function TemplateBadge({ children, tone = 'default' }: { children: string; tone?
         : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300'
 
   return (
-    <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-1 text-[11px] font-semibold leading-none ${toneClass}`}>
+    <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium leading-4 ${toneClass}`}>
       {children}
     </span>
   )
@@ -79,40 +87,73 @@ function ZoomInIcon() {
   )
 }
 
-function TemplatePreviewImage({
-  src,
-  alt,
-  className = '',
-  fit = 'cover',
-  sizing = 'fill',
+const PromptTemplateCard = memo(function PromptTemplateCard({
+  meta,
+  selected,
+  onSelect,
+  onPrefetch,
 }: {
-  src?: string
-  alt?: string
-  className?: string
-  fit?: 'cover' | 'contain'
-  sizing?: 'fill' | 'intrinsic'
+  meta: PromptTemplateMeta
+  selected: boolean
+  onSelect: (meta: PromptTemplateMeta) => void
+  onPrefetch: (meta: PromptTemplateMeta) => void
 }) {
-  if (!src) {
-    return (
-      <div className={`flex items-center justify-center rounded-2xl border border-dashed border-zinc-300 bg-zinc-50 text-xs text-zinc-400 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-500 ${className}`}>
-        无示例图
-      </div>
-    )
-  }
+  const showSubcategoryBadge = meta.subcategory !== meta.category
+  const visibleTags = meta.tags.slice(0, 3)
+  const extraTagCount = meta.tags.length - visibleTags.length
 
   return (
-    <PromptTemplateImage
-      src={src}
-      alt={alt ?? ''}
-      loading="lazy"
-      decoding="async"
-      className={`block ${sizing === 'fill' ? 'w-full' : 'h-auto max-w-full'} ${fit === 'cover' ? 'object-cover' : 'object-contain'} ${className}`}
-    />
+    <button
+      type="button"
+      style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 216px' } as CSSProperties}
+      onClick={() => onSelect(meta)}
+      onMouseEnter={() => onPrefetch(meta)}
+      onFocus={() => onPrefetch(meta)}
+      className={`group flex flex-col rounded-2xl border p-3.5 text-left transition duration-200 motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
+        selected
+          ? 'border-emerald-500/80 bg-white shadow-md ring-2 ring-emerald-500/15 dark:border-emerald-400/60 dark:bg-zinc-900 dark:ring-emerald-400/10'
+          : 'border-zinc-200/80 bg-white/85 hover:-translate-y-0.5 hover:border-emerald-300/80 hover:bg-white hover:shadow-md dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-emerald-400/30 dark:hover:bg-white/[0.06]'
+      }`}
+    >
+      <div className="grid grid-cols-[112px_minmax(0,1fr)] gap-3.5">
+        <NearViewportImage src={meta.imageUrl} alt={meta.title} className="h-28 w-28 rounded-xl ring-1 ring-zinc-950/[0.04] dark:ring-white/10" />
+        <div className="flex min-w-0 flex-col">
+          <div className="mb-1.5 flex flex-wrap items-center gap-1">
+            <TemplateBadge>{meta.category}</TemplateBadge>
+            {showSubcategoryBadge && <TemplateBadge tone="ink">{meta.subcategory}</TemplateBadge>}
+          </div>
+          <h3 className="line-clamp-2 text-[14px] font-semibold leading-snug text-zinc-950 dark:text-zinc-50">
+            {meta.title}
+          </h3>
+          <div className="mt-auto flex items-center justify-between gap-2 pt-1.5 text-[11px] text-zinc-400 dark:text-zinc-500">
+            <span className="truncate">{meta.source.split(' · ')[0].replace(/（.*?）/g, '').split(' / ')[0].trim()}</span>
+            <span className="shrink-0 font-mono">{meta.recommendedSize}</span>
+          </div>
+        </div>
+      </div>
+
+      <p className="mt-3 line-clamp-2 text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-300">
+        {meta.description}
+      </p>
+
+      <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3">
+        {visibleTags.map((tag) => (
+          <span
+            key={tag}
+            className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-[11px] font-medium text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-400"
+          >
+            {tag}
+          </span>
+        ))}
+        {extraTagCount > 0 && <span className="text-[11px] text-zinc-400 dark:text-zinc-500">+{extraTagCount}</span>}
+      </div>
+    </button>
   )
-}
+})
 
 function TemplateDetailPanel({
-  template,
+  meta,
+  details,
   compact = false,
   onApply,
   onAppend,
@@ -120,15 +161,17 @@ function TemplateDetailPanel({
   onZoom,
   onClose,
 }: {
-  template: PromptTemplate
+  meta: PromptTemplateMeta
+  details?: TemplateDetails
   compact?: boolean
-  onApply: (template: PromptTemplate) => void
-  onAppend: (template: PromptTemplate) => void
-  onCopy: (template: PromptTemplate) => void
-  onZoom: (template: PromptTemplate) => void
+  onApply: (meta: PromptTemplateMeta) => void
+  onAppend: (meta: PromptTemplateMeta) => void
+  onCopy: (meta: PromptTemplateMeta) => void
+  onZoom: (src: string, alt: string) => void
   onClose?: () => void
 }) {
-  const showSubcategoryBadge = template.subcategory !== template.category
+  const showSubcategoryBadge = meta.subcategory !== meta.category
+  const zoomTooltip = useTooltip()
 
   return (
     <div className={`flex min-h-full flex-col ${compact ? 'relative px-4 pb-4 pt-3' : 'p-4 sm:p-5'}`}>
@@ -144,114 +187,142 @@ function TemplateDetailPanel({
       )}
 
       <div className={`mb-4 ${compact ? 'pr-12' : ''}`}>
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <TemplateBadge>{template.category}</TemplateBadge>
-          {showSubcategoryBadge && <TemplateBadge tone="ink">{template.subcategory}</TemplateBadge>}
-          <TemplateBadge tone="warm">{template.recommendedSize}</TemplateBadge>
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          <TemplateBadge>{meta.category}</TemplateBadge>
+          {showSubcategoryBadge && <TemplateBadge tone="ink">{meta.subcategory}</TemplateBadge>}
+          <TemplateBadge tone="warm">{meta.recommendedSize}</TemplateBadge>
         </div>
-        <h3 className={`${compact ? 'text-lg' : 'text-xl'} font-bold leading-tight text-zinc-950 dark:text-zinc-50`}>{template.title}</h3>
-        <p className="mt-2 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">{template.description}</p>
+        <h3 className={`${compact ? 'text-lg' : 'text-xl'} font-bold leading-tight text-zinc-950 dark:text-zinc-50`}>{meta.title}</h3>
+        <p className="mt-2 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">{meta.description}</p>
       </div>
 
-      {template.imageUrl ? (
-        <button
-          type="button"
-          onClick={() => onZoom(template)}
-          className="group relative flex w-fit max-w-full self-center overflow-hidden rounded-3xl border border-zinc-200/70 bg-zinc-50 shadow-sm transition hover:border-emerald-400/70 hover:shadow-[0_18px_38px_rgba(15,23,42,0.12)] focus:outline-none focus:ring-2 focus:ring-emerald-500/40 dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-emerald-300/40"
-          aria-label="放大查看示例图"
-          title="放大查看示例图"
-        >
-          <TemplatePreviewImage
-            src={template.imageUrl}
-            alt={template.imageAlt ?? template.title}
-            className={`bg-zinc-100 transition duration-200 group-hover:scale-[1.015] dark:bg-zinc-950 ${
-              compact ? 'max-h-[38vh]' : 'max-h-[62vh] sm:max-h-[520px] lg:max-h-[54vh]'
-            }`}
-            fit="contain"
-            sizing="intrinsic"
-          />
-          <span className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-zinc-950/75 text-white opacity-0 shadow-sm backdrop-blur transition group-hover:opacity-100 group-focus:opacity-100 dark:bg-white/85 dark:text-zinc-950">
-            <ZoomInIcon />
-          </span>
-        </button>
-      ) : (
-        <div className="overflow-hidden rounded-3xl border border-zinc-200/70 bg-zinc-50 shadow-sm dark:border-white/[0.08] dark:bg-white/[0.03]">
-          <TemplatePreviewImage
-            src={template.imageUrl}
-            alt={template.imageAlt ?? template.title}
-            className={compact ? 'max-h-[38vh]' : 'max-h-[62vh] sm:max-h-[520px] lg:max-h-[54vh]'}
-            fit="contain"
-            sizing="intrinsic"
-          />
+      {meta.imageUrl && (
+        <div className="relative w-fit max-w-full self-center">
+          <button
+            type="button"
+            {...zoomTooltip.handlers}
+            onClick={() => onZoom(meta.imageUrl!, meta.title)}
+            className="group relative flex max-w-full overflow-hidden rounded-3xl border border-zinc-200/70 bg-zinc-50 shadow-sm transition hover:border-emerald-400/70 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-emerald-500/40 dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-emerald-300/40"
+            aria-label="放大查看示例图"
+          >
+            <PromptTemplateImage
+              src={meta.imageUrl}
+              alt={meta.title}
+              className={`bg-zinc-100 transition duration-200 group-hover:scale-[1.01] dark:bg-zinc-950 ${
+                compact ? 'max-h-[38vh]' : 'max-h-[62vh] sm:max-h-[520px] lg:max-h-[52vh]'
+              } object-contain`}
+            />
+            <span className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-zinc-950/75 text-white opacity-0 shadow-sm backdrop-blur transition group-hover:opacity-100 group-focus:opacity-100 dark:bg-white/85 dark:text-zinc-950">
+              <ZoomInIcon />
+            </span>
+          </button>
+          <ViewportTooltip {...zoomTooltip.tooltipProps} className="whitespace-nowrap">放大查看示例图</ViewportTooltip>
         </div>
       )}
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={() => onApply(template)}
-          className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-3 py-3 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300"
+          onClick={() => onApply(meta)}
+          className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300"
         >
           <ApplyIcon />
           填入提示词
         </button>
         <button
           type="button"
-          onClick={() => onAppend(template)}
-          className="flex items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
+          onClick={() => onAppend(meta)}
+          className="flex items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30 dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-zinc-200 dark:hover:bg-white/[0.08]"
         >
           <AppendIcon />
           追加到末尾
         </button>
       </div>
 
-      <button
-        type="button"
-        onClick={() => onCopy(template)}
-        className="mt-2 flex items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white px-3 py-2.5 text-sm font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
-      >
-        <CopyIcon className="h-4 w-4" />
-        复制模板
-      </button>
-
-      {template.sourceUrl && (
-        <a
-          href={template.sourceUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-2 flex items-center justify-center rounded-2xl border border-zinc-200 bg-white px-3 py-2.5 text-sm font-medium text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-900 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
+      <div className="mt-2 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onCopy(meta)}
+          className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
         >
-          查看原帖
-        </a>
-      )}
+          <CopyIcon className="h-3.5 w-3.5" />
+          复制模板
+        </button>
+        {meta.sourceUrl && (
+          <a
+            href={meta.sourceUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-center rounded-2xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-900 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
+          >
+            查看原帖
+          </a>
+        )}
+      </div>
 
       <div className="mt-5">
         <div className="mb-2 flex items-center justify-between gap-2">
           <div className="text-xs font-bold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">Prompt</div>
-          <span className="text-xs text-zinc-400 dark:text-zinc-500">{template.prompt.length} 字符</span>
+          <span className="text-xs tabular-nums text-zinc-400 dark:text-zinc-500">{details ? `${details.prompt.length} 字符` : '加载中…'}</span>
         </div>
         <div
           data-selectable-text
+          aria-busy={!details}
           className={`overflow-y-auto whitespace-pre-wrap break-words rounded-2xl border border-zinc-200/80 bg-[#fbfcfa] p-4 text-[13px] leading-relaxed text-zinc-700 shadow-inner shadow-zinc-200/30 dark:border-white/[0.08] dark:bg-zinc-950/80 dark:text-zinc-200 dark:shadow-black/20 ${
-            compact ? 'max-h-[28vh] min-h-[180px]' : 'max-h-[38vh] min-h-[260px] lg:max-h-[46vh]'
+            compact ? 'max-h-[28vh] min-h-[180px]' : 'max-h-[36vh] min-h-[220px] lg:max-h-[44vh]'
           }`}
         >
-          {template.prompt}
+          {details ? details.prompt : (
+            <div className="space-y-3 pt-1" aria-label="正在加载提示词正文">
+              <div className="h-3 w-full animate-pulse rounded bg-zinc-200/80 dark:bg-white/10" />
+              <div className="h-3 w-11/12 animate-pulse rounded bg-zinc-200/80 dark:bg-white/10" />
+              <div className="h-3 w-4/5 animate-pulse rounded bg-zinc-200/80 dark:bg-white/10" />
+            </div>
+          )}
         </div>
       </div>
 
-      <div className="mt-5">
-        <div className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">Tips</div>
-        <div className="space-y-2">
-          {template.tips.map((tip) => (
-            <div
-              key={tip}
-              className="rounded-2xl border border-emerald-200/60 bg-emerald-50/70 px-3 py-2.5 text-[13px] leading-relaxed text-emerald-900 dark:border-emerald-400/10 dark:bg-emerald-400/[0.08] dark:text-emerald-100"
-            >
-              {tip}
-            </div>
-          ))}
+      {details && details.tips.length > 0 && (
+        <div className="mt-5">
+          <div className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">Tips</div>
+          <div className="space-y-2">
+            {details.tips.map((tip) => (
+              <div
+                key={tip}
+                className="rounded-2xl border border-emerald-200/60 bg-emerald-50/70 px-3 py-2.5 text-[13px] leading-relaxed text-emerald-900 dark:border-emerald-400/10 dark:bg-emerald-400/[0.08] dark:text-emerald-100"
+              >
+                {tip}
+              </div>
+            ))}
+          </div>
         </div>
+      )}
+    </div>
+  )
+}
+
+const RENDER_BATCH_SIZE = 60
+
+function CatalogSkeleton() {
+  return (
+    <div>
+      <div className="mb-4 flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-emerald-500/30 border-t-emerald-600" />
+        正在加载模板目录…
+      </div>
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="rounded-2xl border border-zinc-200/70 bg-white/80 p-3.5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+            <div className="grid grid-cols-[112px_minmax(0,1fr)] gap-3.5">
+              <div className="h-28 w-28 animate-pulse rounded-xl bg-zinc-200/80 dark:bg-white/[0.06]" />
+              <div className="space-y-2.5 py-1">
+                <div className="h-4 w-2/5 animate-pulse rounded bg-zinc-200/80 dark:bg-white/[0.06]" />
+                <div className="h-4 w-4/5 animate-pulse rounded bg-zinc-200/80 dark:bg-white/[0.06]" />
+                <div className="h-3 w-3/5 animate-pulse rounded bg-zinc-200/60 dark:bg-white/[0.04]" />
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   )
@@ -267,11 +338,17 @@ export default function PromptLibraryModal() {
 
   const mobileListRef = useRef<HTMLDivElement>(null)
   const desktopListRef = useRef<HTMLElement>(null)
+  const sentinelRef = useRef<HTMLDivElement>(null)
   const listScrollTops = useRef({ mobile: 0, desktop: 0 })
+  const [metas, setMetas] = useState<PromptTemplateMeta[] | null>(null)
+  const [catalogError, setCatalogError] = useState(false)
+  const [catalogTick, setCatalogTick] = useState(0)
   const [query, setQuery] = useState('')
+  const deferredQuery = useDeferredValue(query)
+  const [visibleLimit, setVisibleLimit] = useState(RENDER_BATCH_SIZE)
   const [category, setCategory] = useState<CategoryFilter>(ALL_CATEGORY)
   const [subcategory, setSubcategory] = useState<SubcategoryFilter>(ALL_SUBCATEGORY)
-  const [selectedId, setSelectedId] = useState(BUILT_IN_PROMPT_TEMPLATES[0]?.id ?? '')
+  const [selectedId, setSelectedId] = useState('')
   const [mobileDetailId, setMobileDetailId] = useState<string | null>(null)
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 1024)
   const [zoomImage, setZoomImage] = useState<{ src: string; alt: string } | null>(null)
@@ -294,12 +371,33 @@ export default function PromptLibraryModal() {
     else close()
   }, 'app-dialogs', showPromptLibrary)
 
+  useEffect(() => {
+    if (!showPromptLibrary || metas || catalogError) return
+    let cancelled = false
+    loadPromptCatalogMeta()
+      .then((list) => {
+        if (cancelled) return
+        setMetas(list)
+        setSelectedId((prev) => prev || list[0]?.id || '')
+        // 目录与首屏卡片先渲染，再低并发在后台预热正文分包供全文搜索
+        warmPromptCatalog(() => setCatalogTick((tick) => tick + 1))
+      })
+      .catch((err) => {
+        console.error('加载提示词目录失败：', err)
+        if (!cancelled) setCatalogError(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [showPromptLibrary, metas, catalogError])
+
   useLayoutEffect(() => {
     if (mobileListRef.current) mobileListRef.current.scrollTop = listScrollTops.current.mobile
     if (desktopListRef.current) desktopListRef.current.scrollTop = listScrollTops.current.desktop
   }, [showPromptLibrary])
 
   useLayoutEffect(() => {
+    setVisibleLimit(RENDER_BATCH_SIZE)
     if (mobileListRef.current) mobileListRef.current.scrollTop = 0
     if (desktopListRef.current) desktopListRef.current.scrollTop = 0
   }, [query, category, subcategory])
@@ -313,63 +411,116 @@ export default function PromptLibraryModal() {
   const categoryCounts = useMemo(() => {
     const counts = new Map<PromptTemplateCategory, number>()
     for (const item of PROMPT_TEMPLATE_CATEGORIES) counts.set(item, 0)
-    for (const template of BUILT_IN_PROMPT_TEMPLATES) {
-      counts.set(template.category, (counts.get(template.category) ?? 0) + 1)
-    }
+    for (const template of metas ?? []) counts.set(template.category, (counts.get(template.category) ?? 0) + 1)
     return counts
-  }, [])
+  }, [metas])
 
-  const availableSubcategories = useMemo(() => getPromptTemplateSubcategories(category), [category])
-  const showSubcategoryFilter = category === ALL_CATEGORY || availableSubcategories.length > 1
+  const categoryMetas = useMemo(
+    () => (category === ALL_CATEGORY ? (metas ?? []) : (metas ?? []).filter((meta) => meta.category === category)),
+    [metas, category],
+  )
 
-  useEffect(() => {
-    if (subcategory !== ALL_SUBCATEGORY && !availableSubcategories.includes(subcategory)) {
-      setSubcategory(ALL_SUBCATEGORY)
-    }
-  }, [availableSubcategories, subcategory])
+  const availableSubcategories = useMemo(() => {
+    const present = new Set(categoryMetas.map((meta) => meta.subcategory))
+    return PROMPT_TEMPLATE_SUBCATEGORIES.filter((subcategory) => present.has(subcategory))
+  }, [categoryMetas])
 
   const subcategoryCounts = useMemo(() => {
     const counts = new Map<PromptTemplateSubcategory, number>()
-    const templates = getPromptTemplatesByFilters(category)
-    for (const template of templates) {
-      counts.set(template.subcategory, (counts.get(template.subcategory) ?? 0) + 1)
-    }
+    for (const meta of categoryMetas) counts.set(meta.subcategory, (counts.get(meta.subcategory) ?? 0) + 1)
     return counts
-  }, [category])
+  }, [categoryMetas])
+
+  const showSubcategoryFilter = category === ALL_CATEGORY || availableSubcategories.length > 1
+
+  useEffect(() => {
+    if (subcategory !== ALL_SUBCATEGORY && metas && !availableSubcategories.includes(subcategory)) {
+      setSubcategory(ALL_SUBCATEGORY)
+    }
+  }, [availableSubcategories, metas, subcategory])
 
   const categoryTemplates = useMemo(
-    () => getPromptTemplatesByFilters(category, subcategory === ALL_SUBCATEGORY ? '全部' : subcategory),
-    [category, subcategory],
+    () => (subcategory === ALL_SUBCATEGORY ? categoryMetas : categoryMetas.filter((meta) => meta.subcategory === subcategory)),
+    [categoryMetas, subcategory],
   )
 
   const filteredTemplates = useMemo(
-    () => searchPromptTemplates(query, categoryTemplates),
-    [categoryTemplates, query],
+    () => searchCatalogTemplates(categoryTemplates, deferredQuery),
+    [categoryTemplates, deferredQuery, catalogTick],
   )
 
   useEffect(() => {
     if (!showPromptLibrary || filteredTemplates.length === 0) return
-    if (!filteredTemplates.some((template) => template.id === selectedId)) {
+    if (!filteredTemplates.some((meta) => meta.id === selectedId)) {
       setSelectedId(filteredTemplates[0].id)
     }
   }, [filteredTemplates, selectedId, showPromptLibrary])
 
   useEffect(() => {
     if (!mobileDetailId) return
-    if (!filteredTemplates.some((template) => template.id === mobileDetailId)) {
+    if (filteredTemplates.length > 0 && !filteredTemplates.some((meta) => meta.id === mobileDetailId)) {
       setMobileDetailId(null)
     }
   }, [filteredTemplates, mobileDetailId])
 
-  const selectedTemplate = filteredTemplates.find((template) => template.id === selectedId) ?? filteredTemplates[0]
-  const mobileDetailTemplate = filteredTemplates.find((template) => template.id === mobileDetailId) ?? null
+  // 触底前提前自动追加下一批，滚动容器内外都交给 IntersectionObserver 裁剪计算
+  useEffect(() => {
+    const el = sentinelRef.current
+    if (!el || visibleLimit >= filteredTemplates.length || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setVisibleLimit((limit) => Math.min(limit + RENDER_BATCH_SIZE, filteredTemplates.length))
+      }
+    }, { rootMargin: '600px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [visibleLimit, filteredTemplates.length, metas])
 
-  const applyTemplate = (template: PromptTemplate) => {
+  const selectedMeta = filteredTemplates.find((meta) => meta.id === selectedId) ?? filteredTemplates[0]
+  const mobileDetailMeta = filteredTemplates.find((meta) => meta.id === mobileDetailId) ?? null
+
+  useEffect(() => {
+    const ids = [...new Set([selectedMeta?.id, mobileDetailMeta?.id].filter((id): id is string => Boolean(id)))]
+    const missing = ids.filter((id) => !getCachedTemplateDetails(id))
+    if (!missing.length) return
+    let cancelled = false
+    void Promise.all(missing.map((id) => loadTemplateDetails(id))).then(() => {
+      if (!cancelled) setCatalogTick((tick) => tick + 1)
+    }).catch((err) => console.warn('加载提示词正文失败：', err))
+    return () => {
+      cancelled = true
+    }
+  }, [selectedMeta?.id, mobileDetailMeta?.id])
+
+  const handleSelectCard = useCallback((meta: PromptTemplateMeta) => {
+    setSelectedId(meta.id)
+    if (isMobile) setMobileDetailId(meta.id)
+  }, [isMobile])
+
+  const handlePrefetchCard = useCallback((meta: PromptTemplateMeta) => {
+    void loadTemplateDetails(meta.id).catch(() => {})
+  }, [])
+
+  const getPromptForMeta = async (meta: PromptTemplateMeta) => {
+    const { prompt } = await loadTemplateDetails(meta.id)
+    return prompt
+  }
+
+  const applyTemplate = (meta: PromptTemplateMeta) => {
     const writeTemplate = () => {
-      setPrompt(template.prompt)
-      close()
-      showToast('已填入模板', 'success')
-      focusPromptInput()
+      void getPromptForMeta(meta).then((text) => {
+        if (!text) {
+          showToast('模板正文加载失败，请稍后重试', 'error')
+          return
+        }
+        setPrompt(text)
+        close()
+        showToast('已填入模板', 'success')
+        focusPromptInput()
+      }).catch((err) => {
+        console.error(err)
+        showToast('模板正文加载失败，请检查网络后重试', 'error')
+      })
     }
 
     if (prompt.trim()) {
@@ -386,16 +537,27 @@ export default function PromptLibraryModal() {
     writeTemplate()
   }
 
-  const appendTemplate = (template: PromptTemplate) => {
-    setPrompt(prompt.trim() ? `${prompt.trimEnd()}\n\n${template.prompt}` : template.prompt)
-    close()
-    showToast('已追加模板', 'success')
-    focusPromptInput()
+  const appendTemplate = (meta: PromptTemplateMeta) => {
+    void getPromptForMeta(meta).then((text) => {
+      if (!text) {
+        showToast('模板正文加载失败，请稍后重试', 'error')
+        return
+      }
+      setPrompt(prompt.trim() ? `${prompt.trimEnd()}\n\n${text}` : text)
+      close()
+      showToast('已追加模板', 'success')
+      focusPromptInput()
+    }).catch((err) => {
+      console.error(err)
+      showToast('模板正文加载失败，请检查网络后重试', 'error')
+    })
   }
 
-  const copyTemplatePrompt = async (template: PromptTemplate) => {
+  const copyTemplatePrompt = async (meta: PromptTemplateMeta) => {
     try {
-      await copyTextToClipboard(template.prompt)
+      const text = await getPromptForMeta(meta)
+      if (!text) throw new Error('模板正文为空')
+      await copyTextToClipboard(text)
       showToast('模板提示词已复制', 'success')
     } catch (err) {
       showToast(getClipboardFailureMessage('复制失败', err), 'error')
@@ -403,6 +565,9 @@ export default function PromptLibraryModal() {
   }
 
   if (!showPromptLibrary) return null
+
+  const totalCount = metas?.length ?? 0
+  const shownCount = Math.min(visibleLimit, filteredTemplates.length)
 
   return createPortal(
     <div
@@ -428,14 +593,15 @@ export default function PromptLibraryModal() {
             </div>
 
             <div className="flex items-center justify-between gap-3 lg:justify-end">
-              <div className="hidden items-center gap-2 rounded-2xl border border-zinc-200/70 bg-zinc-50 px-3 py-2 text-xs text-zinc-500 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-400 sm:flex">
-                <span className="font-semibold text-zinc-800 dark:text-zinc-100">{BUILT_IN_PROMPT_TEMPLATES.length}</span>
+              <div className="hidden items-center gap-2 rounded-2xl border border-zinc-200/70 bg-zinc-50 px-3 py-2 text-xs tabular-nums text-zinc-500 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-zinc-400 sm:flex">
+                <span className="font-semibold text-zinc-800 dark:text-zinc-100">{totalCount}</span>
                 个模板
                 <span className="h-3 w-px bg-zinc-200 dark:bg-white/[0.1]" />
                 <span className="font-semibold text-zinc-800 dark:text-zinc-100">{PROMPT_TEMPLATE_CATEGORIES.length}</span>
                 类
               </div>
               <button
+                type="button"
                 onClick={close}
                 className="rounded-full p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800 dark:hover:bg-white/[0.06] dark:hover:text-zinc-100"
                 aria-label="关闭模板库"
@@ -450,6 +616,7 @@ export default function PromptLibraryModal() {
           <aside className="relative border-b border-zinc-200/70 bg-[#eef4ec]/70 p-4 pt-3 dark:border-white/[0.08] dark:bg-white/[0.02] lg:border-b-0 lg:border-r lg:overflow-y-auto">
             <div className="absolute right-4 top-3 lg:hidden">
               <button
+                type="button"
                 onClick={close}
                 className="rounded-full bg-white p-1.5 text-zinc-500 shadow-sm transition hover:bg-zinc-50 hover:text-zinc-800 dark:bg-zinc-900 dark:hover:bg-white/[0.08] dark:hover:text-zinc-100"
                 aria-label="关闭模板库"
@@ -460,7 +627,7 @@ export default function PromptLibraryModal() {
 
             <label className="block pr-10 lg:pr-0">
               <span className="mb-2 block text-xs font-bold uppercase tracking-[0.12em] text-zinc-500 dark:text-zinc-400">Search</span>
-              <div className="flex items-center gap-2 rounded-2xl border border-zinc-200/80 bg-white px-3 py-2.5 shadow-sm focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-500/10 dark:border-white/[0.08] dark:bg-zinc-900 dark:focus-within:border-emerald-400 dark:focus-within:ring-emerald-400/15">
+              <div className="flex items-center gap-2 rounded-2xl border border-zinc-200/80 bg-white px-3 py-2.5 shadow-sm transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-500/10 dark:border-white/[0.08] dark:bg-zinc-900 dark:focus-within:border-emerald-400 dark:focus-within:ring-emerald-400/15">
                 <SearchIcon />
                 <input
                   type="search"
@@ -527,8 +694,8 @@ export default function PromptLibraryModal() {
                   }`}
                 >
                   <span>全部模板</span>
-                  <span className={`rounded-full px-2 py-0.5 text-xs ${category === ALL_CATEGORY ? 'bg-white/15 dark:bg-zinc-950/10' : 'bg-white/80 text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-400'}`}>
-                    {BUILT_IN_PROMPT_TEMPLATES.length}
+                  <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${category === ALL_CATEGORY ? 'bg-white/15 dark:bg-zinc-950/10' : 'bg-white/80 text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-400'}`}>
+                    {totalCount}
                   </span>
                 </button>
                 {PROMPT_TEMPLATE_CATEGORIES.map((item) => (
@@ -546,7 +713,7 @@ export default function PromptLibraryModal() {
                     }`}
                   >
                     <span className="min-w-0 truncate">{item}</span>
-                    <span className={`rounded-full px-2 py-0.5 text-xs ${category === item ? 'bg-white/15 dark:bg-emerald-950/10' : 'bg-white/80 text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-400'}`}>
+                    <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${category === item ? 'bg-white/15 dark:bg-emerald-950/10' : 'bg-white/80 text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-400'}`}>
                       {categoryCounts.get(item) ?? 0}
                     </span>
                   </button>
@@ -568,8 +735,8 @@ export default function PromptLibraryModal() {
                   }`}
                 >
                   <span className="truncate">全部细分</span>
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] ${subcategory === ALL_SUBCATEGORY ? 'bg-white/15 dark:bg-zinc-950/10' : 'bg-white/80 text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-400'}`}>
-                    {getPromptTemplatesByFilters(category).length}
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${subcategory === ALL_SUBCATEGORY ? 'bg-white/15 dark:bg-zinc-950/10' : 'bg-white/80 text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-400'}`}>
+                    {categoryMetas.length}
                   </span>
                 </button>
                 {availableSubcategories.map((item) => (
@@ -584,7 +751,7 @@ export default function PromptLibraryModal() {
                     }`}
                   >
                     <span className="min-w-0 truncate">{item}</span>
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] ${subcategory === item ? 'bg-white/15 dark:bg-emerald-950/10' : 'bg-white/80 text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-400'}`}>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] tabular-nums ${subcategory === item ? 'bg-white/15 dark:bg-emerald-950/10' : 'bg-white/80 text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-400'}`}>
                       {subcategoryCounts.get(item) ?? 0}
                     </span>
                   </button>
@@ -606,8 +773,8 @@ export default function PromptLibraryModal() {
                   <div className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
                     {subcategory !== ALL_SUBCATEGORY ? subcategory : category === ALL_CATEGORY ? '全部模板' : category}
                   </div>
-                  <div className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
-                    {filteredTemplates.length} 个结果{query.trim() ? ` · ${query.trim()}` : ''}
+                  <div className="mt-0.5 text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+                    {filteredTemplates.length} 个结果{deferredQuery.trim() ? ` · ${deferredQuery.trim()}` : ''}
                   </div>
                 </div>
                 <div className="hidden sm:block">
@@ -617,7 +784,20 @@ export default function PromptLibraryModal() {
             </div>
 
             <div className="p-4 sm:p-5">
-              {filteredTemplates.length === 0 ? (
+              {!metas && !catalogError && <CatalogSkeleton />}
+              {catalogError && (
+                <div className="flex min-h-[240px] flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-zinc-300 bg-white/60 p-6 text-center text-sm text-zinc-600 dark:border-white/[0.12] dark:bg-white/[0.03] dark:text-zinc-300">
+                  <p>模板目录加载失败，请检查网络后重试。</p>
+                  <button
+                    type="button"
+                    onClick={() => setCatalogError(false)}
+                    className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                  >
+                    重试
+                  </button>
+                </div>
+              )}
+              {metas && filteredTemplates.length === 0 ? (
                 <div className="flex min-h-[280px] flex-col items-center justify-center rounded-3xl border border-dashed border-zinc-300 bg-white/60 px-6 text-center dark:border-white/[0.12] dark:bg-white/[0.03]">
                   <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-zinc-100 text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-300">
                     <SearchIcon />
@@ -627,91 +807,58 @@ export default function PromptLibraryModal() {
                     换一个关键词，或切回全部分类查看内置模板。
                   </p>
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-                  {filteredTemplates.map((template, index) => {
-                    const selected = selectedTemplate?.id === template.id
-                    const showSubcategoryBadge = template.subcategory !== template.category
-
-                    return (
+              ) : null}
+              {metas && filteredTemplates.length > 0 && (
+                <>
+                  <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+                    {filteredTemplates.slice(0, visibleLimit).map((meta) => (
+                      <PromptTemplateCard
+                        key={meta.id}
+                        meta={meta}
+                        selected={selectedMeta?.id === meta.id}
+                        onSelect={handleSelectCard}
+                        onPrefetch={handlePrefetchCard}
+                      />
+                    ))}
+                  </div>
+                  <div ref={sentinelRef} aria-hidden="true" className="h-1" />
+                  <div className="mt-4 flex items-center justify-center gap-3 text-xs text-zinc-400 dark:text-zinc-500">
+                    <span className="tabular-nums">已显示 {shownCount} / {filteredTemplates.length}</span>
+                    {filteredTemplates.length > visibleLimit && (
                       <button
-                        key={template.id}
                         type="button"
-                        onClick={() => {
-                          setSelectedId(template.id)
-                          if (isMobile) setMobileDetailId(template.id)
-                        }}
-                        className={`group flex min-h-[206px] flex-col rounded-2xl border p-4 text-left transition ${
-                          selected
-                            ? 'border-emerald-500/70 bg-white shadow-[0_14px_34px_rgba(16,185,129,0.16)] ring-2 ring-emerald-500/10 dark:border-emerald-400/60 dark:bg-white/[0.06] dark:ring-emerald-400/10'
-                            : 'border-zinc-200/75 bg-white/75 hover:border-zinc-300 hover:bg-white hover:shadow-[0_12px_30px_rgba(15,23,42,0.08)] dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-white/[0.16] dark:hover:bg-white/[0.055]'
-                        }`}
+                        onClick={() => setVisibleLimit((limit) => limit + RENDER_BATCH_SIZE)}
+                        className="rounded-xl border border-zinc-200 bg-white px-3 py-1.5 font-semibold text-zinc-600 transition hover:border-emerald-300 hover:text-emerald-700 dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:text-emerald-300"
                       >
-                        <div className="mb-3 grid grid-cols-[118px_minmax(0,1fr)] gap-3">
-                          <TemplatePreviewImage
-                            src={template.imageUrl}
-                            alt={template.imageAlt ?? template.title}
-                            className="h-[118px] rounded-2xl"
-                          />
-                          <div className="min-w-0">
-                            <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                              <TemplateBadge>{template.category}</TemplateBadge>
-                              {showSubcategoryBadge && <TemplateBadge tone="ink">{template.subcategory}</TemplateBadge>}
-                              <TemplateBadge tone="warm">{template.recommendedSize}</TemplateBadge>
-                            </div>
-                            <h3 className="text-[15px] font-bold leading-snug text-zinc-950 dark:text-zinc-50">
-                              {template.title}
-                            </h3>
-                            <div className="mt-2 flex items-center gap-2">
-                              <span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${selected ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' : 'bg-zinc-100 text-zinc-400 dark:bg-white/[0.06] dark:text-zinc-500'}`}>
-                                {String(index + 1).padStart(2, '0')}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <p className="text-[13px] leading-relaxed text-zinc-600 dark:text-zinc-300">
-                          {template.description}
-                        </p>
-
-                        <div className="mt-auto flex flex-wrap gap-1.5 pt-4">
-                          {template.tags.map((tag) => (
-                            <span
-                              key={tag}
-                              className="rounded-lg bg-zinc-100 px-2 py-1 text-[11px] font-medium text-zinc-500 dark:bg-white/[0.06] dark:text-zinc-400"
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
+                        加载更多
                       </button>
-                    )
-                  })}
-                </div>
+                    )}
+                  </div>
+                </>
               )}
             </div>
           </section>
 
           <aside
-            key={selectedTemplate?.id}
             className="hidden min-h-[540px] bg-white/80 dark:bg-zinc-900/70 lg:block lg:min-h-0 lg:overflow-y-auto lg:border-l lg:border-zinc-200/70 lg:dark:border-white/[0.08]"
           >
-            {selectedTemplate ? (
+            {selectedMeta ? (
               <TemplateDetailPanel
-                template={selectedTemplate}
+                meta={selectedMeta}
+                details={getCachedTemplateDetails(selectedMeta.id)}
                 onApply={applyTemplate}
                 onAppend={appendTemplate}
                 onCopy={copyTemplatePrompt}
-                onZoom={(template) => setZoomImage({ src: template.imageUrl!, alt: template.imageAlt ?? template.title })}
+                onZoom={(src, alt) => setZoomImage({ src, alt })}
               />
             ) : (
               <div className="flex min-h-full items-center justify-center p-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
-                当前筛选下暂无模板。
+                {metas ? '当前筛选下暂无模板。' : '正在准备模板目录…'}
               </div>
             )}
           </aside>
         </div>
-        {isMobile && mobileDetailTemplate && (
+        {isMobile && mobileDetailMeta && (
           <div
             data-prompt-template-drawer
             className="fixed inset-0 z-[110] flex items-end bg-zinc-950/28 backdrop-blur-[1px] lg:hidden"
@@ -724,12 +871,13 @@ export default function PromptLibraryModal() {
             >
               <div className="max-h-[88vh] overflow-y-auto">
                 <TemplateDetailPanel
-                  template={mobileDetailTemplate}
+                  meta={mobileDetailMeta}
+                  details={getCachedTemplateDetails(mobileDetailMeta.id)}
                   compact
                   onApply={applyTemplate}
                   onAppend={appendTemplate}
                   onCopy={copyTemplatePrompt}
-                  onZoom={(template) => setZoomImage({ src: template.imageUrl!, alt: template.imageAlt ?? template.title })}
+                  onZoom={(src, alt) => setZoomImage({ src, alt })}
                   onClose={closeMobileDetail}
                 />
               </div>

@@ -1,6 +1,19 @@
 import { EXPANDED_PROMPT_TEMPLATES } from './promptTemplateData'
 import { REPOSITORY_PROMPT_TEMPLATES } from './repositoryPromptTemplates'
 import { CURATED_WEB_PROMPT_TEMPLATES } from './curatedWebPromptTemplates'
+import { SITE_PROMPT_TEMPLATES } from './sitePromptTemplates'
+import {
+  IMAGE2HUB_PROMPT_TEMPLATE_CATEGORIES,
+  PROMPT_TEMPLATE_CATEGORIES,
+  PROMPT_TEMPLATE_SUBCATEGORIES,
+  type PromptTemplateCategory,
+  type PromptTemplateSubcategory,
+} from './promptTemplateCategories'
+
+export { IMAGE2HUB_PROMPT_TEMPLATE_CATEGORIES, PROMPT_TEMPLATE_CATEGORIES, PROMPT_TEMPLATE_SUBCATEGORIES }
+export type { PromptTemplateCategory, PromptTemplateSubcategory }
+
+const SITE_TEMPLATES_BY_ID = new Map(SITE_PROMPT_TEMPLATES.map((template) => [template.id, template]))
 
 const REPOSITORY_TEMPLATE_CATEGORIES = new Map(
   REPOSITORY_PROMPT_TEMPLATES.map((template) => [template.id, template.category]),
@@ -9,107 +22,8 @@ const CURATED_WEB_TEMPLATES_BY_ID = new Map(
   CURATED_WEB_PROMPT_TEMPLATES.map((template) => [template.id, template]),
 )
 
-export const IMAGE2HUB_PROMPT_TEMPLATE_CATEGORIES = [
-  '运营',
-  'APP',
-  '海报',
-  '插画',
-  '卡通IP',
-] as const
-
-export const PROMPT_TEMPLATE_CATEGORIES = [
-  ...IMAGE2HUB_PROMPT_TEMPLATE_CATEGORIES,
-  'UI 与界面',
-  '图表与信息图',
-  '海报与排版',
-  '商品与电商',
-  '品牌与空间',
-  '人物写真',
-  '摄影与写实',
-  '文档与教程',
-] as const
-
-export type PromptTemplateCategory = typeof PROMPT_TEMPLATE_CATEGORIES[number]
 type LegacyPromptTemplateCategory = '摄影与文档'
 type LegacyPromptTemplateSubcategory = '美女写真' | '男士写真'
-
-export const PROMPT_TEMPLATE_SUBCATEGORIES = [
-  '3D海报',
-  'KV海报',
-  'App 图标',
-  '金刚区图标',
-  '空状态',
-  '启动页',
-  '引导页',
-  '功能图',
-  '应用截图',
-  '电影海报',
-  '拼贴海报',
-  '艺术海报',
-  '渐变艺术',
-  '科技海报',
-  '黏土风格',
-  '多巴胺',
-  '夸张风格',
-  '扁平',
-  '情景故事',
-  '3D',
-  '治愈',
-  '超现实叙事',
-  '表现主义肖像',
-  '卡通IP',
-  'AI Bot IP 角色设计',
-  '软雕塑角色',
-  '毛绒角色',
-  '移动 App',
-  '产品界面',
-  '网页仪表盘',
-  '社媒截图',
-  'UI 系统',
-  '屏幕样机',
-  '信息图',
-  '知识图谱',
-  '数据可视化',
-  '技术拆解',
-  '研究论文图',
-  '地图时间线',
-  '活动海报',
-  '字体排版',
-  '插画艺术',
-  '出版物',
-  '商品广告',
-  '包装卖点',
-  '电商详情',
-  '品牌 VI',
-  '联名 Campaign',
-  '建筑空间',
-  '室内场景',
-  '品牌与空间',
-  '人像写真',
-  '情侣写真',
-  '时尚写真',
-  '生活写真',
-  '写实摄影',
-  '街拍摄影',
-  '产品摄影',
-  '美食摄影',
-  '电影感摄影',
-  '风景摄影',
-  '文档出版',
-  '说明文档',
-  '报告模板',
-  '教程步骤',
-  '菜谱食谱',
-  '手写笔记',
-  '手账素材',
-  '旅行城市',
-  '流程图',
-  '手绘风格',
-  '卡通风格',
-  '通用模板',
-] as const
-
-export type PromptTemplateSubcategory = typeof PROMPT_TEMPLATE_SUBCATEGORIES[number]
 
 export interface PromptTemplate {
   id: string
@@ -1019,7 +933,7 @@ function dedupeTemplates(templates: PromptTemplateInput[]) {
     if (EXCLUDED_TEMPLATE_IDS.has(template.id)) continue
     const rawHaystack = getTemplateHaystack(template)
     if (!isSourceDefinedTemplate(template) && EXCLUDED_RAW_KEYWORDS.some((keyword) => rawHaystack.includes(keyword))) continue
-    const normalized = CURATED_WEB_TEMPLATES_BY_ID.get(template.id) ?? normalizeTemplate(template)
+    const normalized = CURATED_WEB_TEMPLATES_BY_ID.get(template.id) ?? SITE_TEMPLATES_BY_ID.get(template.id) ?? normalizeTemplate(template)
     const promptKey = normalizeTemplateTextForDedup(normalized.prompt)
     const shouldDedupePrompt = !isSourceDefinedTemplate(template)
     if (seenIds.has(normalized.id)) continue

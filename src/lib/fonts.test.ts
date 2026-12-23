@@ -10,9 +10,9 @@ afterEach(() => {
 })
 
 describe('parseDeployFont', () => {
-  it('未设置时默认内置字体', () => {
-    expect(parseDeployFont('')).toEqual({ source: 'builtin' })
-    expect(parseDeployFont('   ')).toEqual({ source: 'builtin' })
+  it('未设置时默认系统字体', () => {
+    expect(parseDeployFont('')).toEqual({ source: 'system' })
+    expect(parseDeployFont('   ')).toEqual({ source: 'system' })
   })
 
   it('识别 builtin 与 system，其他字符串视为自定义字体名称', () => {
@@ -25,7 +25,7 @@ describe('parseDeployFont', () => {
 describe('resolveFont', () => {
   it('选择部署默认时使用部署值', () => {
     expect(resolveFont('default', 'ignored', 'builtin')).toEqual({ source: 'builtin' })
-    expect(resolveFont('default', '', '')).toEqual({ source: 'builtin' })
+    expect(resolveFont('default', '', '')).toEqual({ source: 'system' })
     expect(resolveFont('default', '', 'Fira Code')).toEqual({ source: 'custom', name: 'Fira Code' })
   })
 

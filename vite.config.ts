@@ -59,6 +59,7 @@ export default defineConfig(async ({ command, mode }) => {
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version),
       __DEV_PROXY_CONFIG__: JSON.stringify(devProxyConfig),
+      __BUILTIN_FONT_SOURCE__: JSON.stringify(env.VITE_BUILTIN_FONT_SOURCE ?? ''),
     },
     test: {
       setupFiles: ['./src/test/setup.ts'],
