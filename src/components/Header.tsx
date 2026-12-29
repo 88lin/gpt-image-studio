@@ -77,6 +77,9 @@ export default function Header() {
     const root = document.documentElement
     if (headerState) root.dataset.header = headerState
     else delete root.dataset.header
+    return () => {
+      delete root.dataset.header
+    }
   }, [headerState])
 
   useEffect(() => {
@@ -86,29 +89,60 @@ export default function Header() {
     }
 
     let lastScrollY = getPageScrollTop()
+    let direction: 'up' | 'down' = 'up'
     let ticking = false
+    let rafId = 0
+    let transitioning = false
+    let settleTimer: ReturnType<typeof setTimeout> | null = null
+
+    const updateDirection = (next: 'up' | 'down') => {
+      if (next === direction) return
+      direction = next
+      setScrollDirection(next)
+      // 占位块随顶栏过渡改变文档高度，浏览器滚动锚定会反向微调 scrollY；过渡期间忽略方向判断，只同步基准位置
+      transitioning = true
+      if (settleTimer) clearTimeout(settleTimer)
+      settleTimer = setTimeout(() => {
+        settleTimer = null
+        transitioning = false
+        lastScrollY = getPageScrollTop()
+        if (lastScrollY < 20) updateDirection('up')
+      }, 340)
+    }
 
     const handleScroll = () => {
-      if (!ticking) {
-        window.requestAnimationFrame(() => {
-          const currentScrollY = getPageScrollTop()
-          if (currentScrollY < 20) {
-            setScrollDirection('up')
-          } else if (currentScrollY > lastScrollY + 10) {
-            setScrollDirection('down')
-          } else if (currentScrollY < lastScrollY - 10) {
-            setScrollDirection('up')
-          }
+      if (ticking) return
+      ticking = true
+      rafId = window.requestAnimationFrame(() => {
+        ticking = false
+        const currentScrollY = getPageScrollTop()
+        if (transitioning) {
           lastScrollY = currentScrollY
-          ticking = false
-        })
-        ticking = true
-      }
+          return
+        }
+        if (currentScrollY < 20) {
+          updateDirection('up')
+          lastScrollY = currentScrollY
+          return
+        }
+        // 未达到阈值时保留基准位置，让慢速滑动或高刷屏的小步位移跨帧累积
+        if (currentScrollY - lastScrollY > 10) {
+          updateDirection('down')
+          lastScrollY = currentScrollY
+        } else if (lastScrollY - currentScrollY > 10) {
+          updateDirection('up')
+          lastScrollY = currentScrollY
+        }
+      })
     }
 
     const scroller = getPageScroller()
     scroller.addEventListener('scroll', handleScroll, { passive: true })
-    return () => scroller.removeEventListener('scroll', handleScroll)
+    return () => {
+      scroller.removeEventListener('scroll', handleScroll)
+      if (ticking) window.cancelAnimationFrame(rafId)
+      if (settleTimer) clearTimeout(settleTimer)
+    }
   }, [appMode])
 
   useEffect(() => {
